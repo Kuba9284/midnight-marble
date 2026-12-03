@@ -1,0 +1,17 @@
+.DS_Store
+
+# Xcode
+build/
+DerivedData/
+*.xcarchive
+*.ipa
+xcuserdata/
+*.xcuserstate
+*.xcscmblueprint
+
+# macOS
+._*
+
+# Swift Package Manager
+.swiftpm/
+.build/

@@ -1,0 +1,829 @@
+{
+ "title": "Midnight Marble",
+ "bpm": 132.0,
+ "duration": 51.909,
+ "events": [
+  {
+   "t": 1.001,
+   "family": "keys",
+   "pitch": 86,
+   "velocity": 0.5
+  },
+  {
+   "t": 1.3419,
+   "family": "keys",
+   "pitch": 81,
+   "velocity": 0.5
+  },
+  {
+   "t": 1.6828,
+   "family": "keys",
+   "pitch": 77,
+   "velocity": 0.5
+  },
+  {
+   "t": 2.8192,
+   "family": "keys",
+   "pitch": 84,
+   "velocity": 0.5
+  },
+  {
+   "t": 3.0465,
+   "family": "keys",
+   "pitch": 81,
+   "velocity": 0.5
+  },
+  {
+   "t": 3.3874,
+   "family": "keys",
+   "pitch": 79,
+   "velocity": 0.5
+  },
+  {
+   "t": 3.7273,
+   "family": "marimba",
+   "pitch": 81,
+   "velocity": 0.5
+  },
+  {
+   "t": 4.6374,
+   "family": "keys",
+   "pitch": 86,
+   "velocity": 0.5
+  },
+  {
+   "t": 4.9783,
+   "family": "keys",
+   "pitch": 84,
+   "velocity": 0.5
+  },
+  {
+   "t": 5.3192,
+   "family": "keys",
+   "pitch": 81,
+   "velocity": 0.5
+  },
+  {
+   "t": 5.5455,
+   "family": "marimba",
+   "pitch": 77,
+   "velocity": 0.5
+  },
+  {
+   "t": 6.4555,
+   "family": "keys",
+   "pitch": 77,
+   "velocity": 0.5
+  },
+  {
+   "t": 6.9101,
+   "family": "keys",
+   "pitch": 74,
+   "velocity": 0.5
+  },
+  {
+   "t": 7.3636,
+   "family": "marimba",
+   "pitch": 84,
+   "velocity": 0.5
+  },
+  {
+   "t": 8.2727,
+   "family": "drum",
+   "pitch": 36,
+   "velocity": 0.9
+  },
+  {
+   "t": 8.7273,
+   "family": "shaker",
+   "pitch": 55,
+   "velocity": 0.75
+  },
+  {
+   "t": 9.1818,
+   "family": "drum",
+   "pitch": 36,
+   "velocity": 0.65
+  },
+  {
+   "t": 9.6364,
+   "family": "shaker",
+   "pitch": 55,
+   "velocity": 0.75
+  },
+  {
+   "t": 9.8636,
+   "family": "disc",
+   "pitch": 88,
+   "velocity": 0.5
+  },
+  {
+   "t": 10.0909,
+   "family": "drum",
+   "pitch": 36,
+   "velocity": 0.9
+  },
+  {
+   "t": 10.3202,
+   "family": "marimba",
+   "pitch": 79,
+   "velocity": 0.85
+  },
+  {
+   "t": 10.5455,
+   "family": "gong",
+   "pitch": 55,
+   "velocity": 0.75
+  },
+  {
+   "t": 10.7747,
+   "family": "marimba",
+   "pitch": 74,
+   "velocity": 0.85
+  },
+  {
+   "t": 11.0,
+   "family": "drum",
+   "pitch": 36,
+   "velocity": 0.65
+  },
+  {
+   "t": 11.4545,
+   "family": "gong",
+   "pitch": 55,
+   "velocity": 0.75
+  },
+  {
+   "t": 11.6818,
+   "family": "disc",
+   "pitch": 88,
+   "velocity": 0.5
+  },
+  {
+   "t": 11.9091,
+   "family": "drum",
+   "pitch": 36,
+   "velocity": 0.9
+  },
+  {
+   "t": 12.1384,
+   "family": "horn",
+   "pitch": 84,
+   "velocity": 0.85
+  },
+  {
+   "t": 12.3636,
+   "family": "shaker",
+   "pitch": 55,
+   "velocity": 0.75
+  },
+  {
+   "t": 12.5929,
+   "family": "marimba",
+   "pitch": 79,
+   "velocity": 0.85
+  },
+  {
+   "t": 12.8182,
+   "family": "drum",
+   "pitch": 36,
+   "velocity": 0.65
+  },
+  {
+   "t": 13.2727,
+   "family": "gong",
+   "pitch": 55,
+   "velocity": 0.75
+  },
+  {
+   "t": 13.5,
+   "family": "disc",
+   "pitch": 88,
+   "velocity": 0.5
+  },
+  {
+   "t": 13.7273,
+   "family": "drum",
+   "pitch": 36,
+   "velocity": 0.9
+  },
+  {
+   "t": 13.9565,
+   "family": "marimba",
+   "pitch": 79,
+   "velocity": 0.85
+  },
+  {
+   "t": 14.1818,
+   "family": "gong",
+   "pitch": 55,
+   "velocity": 0.75
+  },
+  {
+   "t": 14.5247,
+   "family": "marimba",
+   "pitch": 84,
+   "velocity": 0.85
+  },
+  {
+   "t": 15.0909,
+   "family": "gong",
+   "pitch": 55,
+   "velocity": 0.75
+  },
+  {
+   "t": 15.3182,
+   "family": "disc",
+   "pitch": 88,
+   "velocity": 0.5
+  },
+  {
+   "t": 15.5455,
+   "family": "drum",
+   "pitch": 36,
+   "velocity": 0.9
+  },
+  {
+   "t": 15.8884,
+   "family": "horn",
+   "pitch": 65,
+   "velocity": 0.85
+  },
+  {
+   "t": 16.2293,
+   "family": "marimba",
+   "pitch": 81,
+   "velocity": 0.85
+  },
+  {
+   "t": 16.4545,
+   "family": "drum",
+   "pitch": 36,
+   "velocity": 0.65
+  },
+  {
+   "t": 16.9091,
+   "family": "shaker",
+   "pitch": 55,
+   "velocity": 0.75
+  },
+  {
+   "t": 17.1364,
+   "family": "disc",
+   "pitch": 88,
+   "velocity": 0.5
+  },
+  {
+   "t": 17.3636,
+   "family": "drum",
+   "pitch": 36,
+   "velocity": 0.9
+  },
+  {
+   "t": 17.5929,
+   "family": "marimba",
+   "pitch": 79,
+   "velocity": 0.85
+  },
+  {
+   "t": 17.8182,
+   "family": "gong",
+   "pitch": 55,
+   "velocity": 0.75
+  },
+  {
+   "t": 18.0475,
+   "family": "marimba",
+   "pitch": 74,
+   "velocity": 0.85
+  },
+  {
+   "t": 18.2727,
+   "family": "drum",
+   "pitch": 36,
+   "velocity": 0.65
+  },
+  {
+   "t": 18.7273,
+   "family": "gong",
+   "pitch": 55,
+   "velocity": 0.75
+  },
+  {
+   "t": 18.9545,
+   "family": "disc",
+   "pitch": 88,
+   "velocity": 0.5
+  },
+  {
+   "t": 19.1818,
+   "family": "drum",
+   "pitch": 36,
+   "velocity": 0.9
+  },
+  {
+   "t": 19.4111,
+   "family": "marimba",
+   "pitch": 84,
+   "velocity": 0.85
+  },
+  {
+   "t": 19.6364,
+   "family": "gong",
+   "pitch": 55,
+   "velocity": 0.75
+  },
+  {
+   "t": 19.8656,
+   "family": "marimba",
+   "pitch": 79,
+   "velocity": 0.85
+  },
+  {
+   "t": 20.0909,
+   "family": "drum",
+   "pitch": 36,
+   "velocity": 0.65
+  },
+  {
+   "t": 20.5455,
+   "family": "shaker",
+   "pitch": 55,
+   "velocity": 0.75
+  },
+  {
+   "t": 20.7727,
+   "family": "disc",
+   "pitch": 88,
+   "velocity": 0.5
+  },
+  {
+   "t": 21.0,
+   "family": "drum",
+   "pitch": 36,
+   "velocity": 0.9
+  },
+  {
+   "t": 21.2293,
+   "family": "marimba",
+   "pitch": 79,
+   "velocity": 0.85
+  },
+  {
+   "t": 21.4545,
+   "family": "gong",
+   "pitch": 55,
+   "velocity": 0.75
+  },
+  {
+   "t": 21.7975,
+   "family": "marimba",
+   "pitch": 84,
+   "velocity": 0.85
+  },
+  {
+   "t": 22.3636,
+   "family": "gong",
+   "pitch": 55,
+   "velocity": 0.75
+  },
+  {
+   "t": 22.5909,
+   "family": "disc",
+   "pitch": 88,
+   "velocity": 0.5
+  },
+  {
+   "t": 22.8192,
+   "family": "strings",
+   "pitch": 62,
+   "velocity": 0.6
+  },
+  {
+   "t": 23.1601,
+   "family": "keys",
+   "pitch": 81,
+   "velocity": 0.6
+  },
+  {
+   "t": 23.501,
+   "family": "keys",
+   "pitch": 77,
+   "velocity": 0.6
+  },
+  {
+   "t": 24.6374,
+   "family": "strings",
+   "pitch": 60,
+   "velocity": 0.6
+  },
+  {
+   "t": 24.8646,
+   "family": "keys",
+   "pitch": 81,
+   "velocity": 0.6
+  },
+  {
+   "t": 25.0929,
+   "family": "marimba",
+   "pitch": 81,
+   "velocity": 0.55
+  },
+  {
+   "t": 26.4555,
+   "family": "keys",
+   "pitch": 86,
+   "velocity": 0.6
+  },
+  {
+   "t": 26.7965,
+   "family": "strings",
+   "pitch": 60,
+   "velocity": 0.6
+  },
+  {
+   "t": 27.1374,
+   "family": "keys",
+   "pitch": 81,
+   "velocity": 0.6
+  },
+  {
+   "t": 28.2737,
+   "family": "keys",
+   "pitch": 77,
+   "velocity": 0.6
+  },
+  {
+   "t": 28.502,
+   "family": "horn",
+   "pitch": 65,
+   "velocity": 0.55
+  },
+  {
+   "t": 28.7283,
+   "family": "strings",
+   "pitch": 50,
+   "velocity": 0.6
+  },
+  {
+   "t": 29.0692,
+   "family": "keys",
+   "pitch": 77,
+   "velocity": 0.6
+  },
+  {
+   "t": 30.0909,
+   "family": "drum",
+   "pitch": 36,
+   "velocity": 0.95
+  },
+  {
+   "t": 30.5455,
+   "family": "gong",
+   "pitch": 55,
+   "velocity": 0.8
+  },
+  {
+   "t": 30.7747,
+   "family": "marimba",
+   "pitch": 81,
+   "velocity": 0.9
+  },
+  {
+   "t": 31.2273,
+   "family": "drum",
+   "pitch": 36,
+   "velocity": 0.7
+  },
+  {
+   "t": 31.4545,
+   "family": "shaker",
+   "pitch": 55,
+   "velocity": 0.8
+  },
+  {
+   "t": 31.9091,
+   "family": "drum",
+   "pitch": 36,
+   "velocity": 0.95
+  },
+  {
+   "t": 32.1384,
+   "family": "marimba",
+   "pitch": 79,
+   "velocity": 0.9
+  },
+  {
+   "t": 32.3636,
+   "family": "gong",
+   "pitch": 55,
+   "velocity": 0.8
+  },
+  {
+   "t": 32.5929,
+   "family": "marimba",
+   "pitch": 74,
+   "velocity": 0.9
+  },
+  {
+   "t": 33.0455,
+   "family": "drum",
+   "pitch": 36,
+   "velocity": 0.7
+  },
+  {
+   "t": 33.2727,
+   "family": "gong",
+   "pitch": 55,
+   "velocity": 0.8
+  },
+  {
+   "t": 33.7273,
+   "family": "drum",
+   "pitch": 36,
+   "velocity": 0.95
+  },
+  {
+   "t": 33.9565,
+   "family": "marimba",
+   "pitch": 84,
+   "velocity": 0.9
+  },
+  {
+   "t": 34.1818,
+   "family": "gong",
+   "pitch": 55,
+   "velocity": 0.8
+  },
+  {
+   "t": 34.4111,
+   "family": "marimba",
+   "pitch": 79,
+   "velocity": 0.9
+  },
+  {
+   "t": 34.8636,
+   "family": "drum",
+   "pitch": 36,
+   "velocity": 0.7
+  },
+  {
+   "t": 35.0909,
+   "family": "shaker",
+   "pitch": 55,
+   "velocity": 0.8
+  },
+  {
+   "t": 35.5455,
+   "family": "drum",
+   "pitch": 36,
+   "velocity": 0.95
+  },
+  {
+   "t": 35.7747,
+   "family": "marimba",
+   "pitch": 79,
+   "velocity": 0.9
+  },
+  {
+   "t": 36.0,
+   "family": "gong",
+   "pitch": 55,
+   "velocity": 0.8
+  },
+  {
+   "t": 36.3429,
+   "family": "marimba",
+   "pitch": 84,
+   "velocity": 0.9
+  },
+  {
+   "t": 36.6818,
+   "family": "drum",
+   "pitch": 36,
+   "velocity": 0.7
+  },
+  {
+   "t": 36.9091,
+   "family": "gong",
+   "pitch": 55,
+   "velocity": 0.8
+  },
+  {
+   "t": 37.3636,
+   "family": "drum",
+   "pitch": 36,
+   "velocity": 0.95
+  },
+  {
+   "t": 37.8182,
+   "family": "gong",
+   "pitch": 55,
+   "velocity": 0.8
+  },
+  {
+   "t": 38.0475,
+   "family": "marimba",
+   "pitch": 81,
+   "velocity": 0.9
+  },
+  {
+   "t": 38.5,
+   "family": "drum",
+   "pitch": 36,
+   "velocity": 0.7
+  },
+  {
+   "t": 38.7273,
+   "family": "shaker",
+   "pitch": 55,
+   "velocity": 0.8
+  },
+  {
+   "t": 39.1818,
+   "family": "drum",
+   "pitch": 36,
+   "velocity": 0.95
+  },
+  {
+   "t": 39.4111,
+   "family": "horn",
+   "pitch": 67,
+   "velocity": 0.9
+  },
+  {
+   "t": 39.6364,
+   "family": "gong",
+   "pitch": 55,
+   "velocity": 0.8
+  },
+  {
+   "t": 39.8656,
+   "family": "marimba",
+   "pitch": 74,
+   "velocity": 0.9
+  },
+  {
+   "t": 40.3182,
+   "family": "drum",
+   "pitch": 36,
+   "velocity": 0.7
+  },
+  {
+   "t": 40.5455,
+   "family": "gong",
+   "pitch": 55,
+   "velocity": 0.8
+  },
+  {
+   "t": 41.0,
+   "family": "drum",
+   "pitch": 36,
+   "velocity": 0.95
+  },
+  {
+   "t": 41.2293,
+   "family": "marimba",
+   "pitch": 84,
+   "velocity": 0.9
+  },
+  {
+   "t": 41.4545,
+   "family": "gong",
+   "pitch": 55,
+   "velocity": 0.8
+  },
+  {
+   "t": 41.6838,
+   "family": "marimba",
+   "pitch": 79,
+   "velocity": 0.9
+  },
+  {
+   "t": 42.1364,
+   "family": "drum",
+   "pitch": 36,
+   "velocity": 0.7
+  },
+  {
+   "t": 42.3636,
+   "family": "shaker",
+   "pitch": 55,
+   "velocity": 0.8
+  },
+  {
+   "t": 42.8182,
+   "family": "drum",
+   "pitch": 36,
+   "velocity": 0.95
+  },
+  {
+   "t": 43.0475,
+   "family": "marimba",
+   "pitch": 79,
+   "velocity": 0.9
+  },
+  {
+   "t": 43.2727,
+   "family": "gong",
+   "pitch": 55,
+   "velocity": 0.8
+  },
+  {
+   "t": 43.6156,
+   "family": "marimba",
+   "pitch": 84,
+   "velocity": 0.9
+  },
+  {
+   "t": 43.9545,
+   "family": "drum",
+   "pitch": 36,
+   "velocity": 0.7
+  },
+  {
+   "t": 44.1818,
+   "family": "gong",
+   "pitch": 55,
+   "velocity": 0.8
+  },
+  {
+   "t": 44.6374,
+   "family": "keys",
+   "pitch": 86,
+   "velocity": 0.5
+  },
+  {
+   "t": 44.9783,
+   "family": "keys",
+   "pitch": 81,
+   "velocity": 0.5
+  },
+  {
+   "t": 45.3192,
+   "family": "keys",
+   "pitch": 77,
+   "velocity": 0.5
+  },
+  {
+   "t": 46.4545,
+   "family": "drum",
+   "pitch": 36,
+   "velocity": 0.6
+  },
+  {
+   "t": 46.6828,
+   "family": "keys",
+   "pitch": 81,
+   "velocity": 0.5
+  },
+  {
+   "t": 47.0237,
+   "family": "keys",
+   "pitch": 79,
+   "velocity": 0.5
+  },
+  {
+   "t": 47.3636,
+   "family": "drum",
+   "pitch": 36,
+   "velocity": 0.6
+  },
+  {
+   "t": 48.2737,
+   "family": "keys",
+   "pitch": 86,
+   "velocity": 0.5
+  },
+  {
+   "t": 48.6146,
+   "family": "keys",
+   "pitch": 84,
+   "velocity": 0.5
+  },
+  {
+   "t": 48.9555,
+   "family": "keys",
+   "pitch": 81,
+   "velocity": 0.5
+  },
+  {
+   "t": 50.0919,
+   "family": "keys",
+   "pitch": 77,
+   "velocity": 0.5
+  },
+  {
+   "t": 50.5465,
+   "family": "keys",
+   "pitch": 74,
+   "velocity": 0.5
+  },
+  {
+   "t": 50.8874,
+   "family": "keys",
+   "pitch": 77,
+   "velocity": 0.5
+  }
+ ]
+}

@@ -1,0 +1,83 @@
+name: Build unsigned IPA
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Build MidnightMarble (unsigned)
+    runs-on: macos-15
+    timeout-minutes: 30
+
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+
+      - name: Show toolchain
+        run: |
+          xcodebuild -version
+          xcrun --sdk iphoneos --show-sdk-version
+
+      - name: Build for device without code signing
+        run: |
+          set -o pipefail
+          xcodebuild \
+            -project MidnightMarble.xcodeproj \
+            -scheme MidnightMarble \
+            -configuration Release \
+            -sdk iphoneos \
+            -derivedDataPath build \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY="" \
+            CODE_SIGN_ENTITLEMENTS="" \
+            build | tee build.log
+
+      - name: Package unsigned IPA
+        run: |
+          APP=$(find build/Build/Products/Release-iphoneos -maxdepth 1 -name '*.app' -print -quit)
+          if [ -z "$APP" ]; then
+            echo "No .app bundle was produced" >&2
+            exit 1
+          fi
+          echo "Packaging $APP"
+          rm -rf Payload
+          mkdir -p Payload
+          cp -R "$APP" Payload/
+          ditto -c -k --sequesterRsrc --keepParent Payload MidnightMarble-unsigned.ipa
+          ls -lh MidnightMarble-unsigned.ipa
+
+      - name: Upload unsigned IPA
+        uses: actions/upload-artifact@v4
+        with:
+          name: MidnightMarble-unsigned-ipa
+          path: MidnightMarble-unsigned.ipa
+          if-no-files-found: error
+          retention-days: 30
+
+      - name: Upload build log on failure
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: MidnightMarble-build-log
+          path: build.log
+          if-no-files-found: ignore
+          retention-days: 7
+
+      - name: Job summary
+        run: |
+          {
+            echo "## Unsigned IPA"
+            echo ""
+            echo "Built with Xcode $(xcodebuild -version | head -1) for iOS $(xcrun --sdk iphoneos --show-sdk-version)."
+            echo ""
+            echo "Download the \`MidnightMarble-unsigned-ipa\` artifact from this run."
+            echo ""
+            echo "The IPA is intentionally unsigned. Install it with a signing tool such as"
+            echo "Sideloadly, AltStore or Xcode after re-signing it with your own certificate."
+          } >> "$GITHUB_STEP_SUMMARY"
