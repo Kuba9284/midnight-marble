@@ -86,6 +86,8 @@ final class MarbleEngine: NSObject, ObservableObject, AVAudioPlayerDelegate {
     private var shakePhase: Double = 0
     private var ballSpin = simd_quatf(angle: 0, axis: SIMD3(0, 1, 0))
     private var previousBallPosition: SIMD3<Float>?
+    private var lastBallVelocityY: Float = 0
+    private var landingTime: Double = -1000
     private var currentPalette = MoodPalette.all[0]
 
     // MARK: quality
@@ -163,17 +165,17 @@ final class MarbleEngine: NSObject, ObservableObject, AVAudioPlayerDelegate {
         camera.bloomIntensity = 0.72
         camera.bloomThreshold = 0.78
         camera.bloomBlurRadius = 13
-        camera.vignettingIntensity = 0.16
-        camera.vignettingPower = 4.2
+        camera.vignettingIntensity = 0.12
+        camera.vignettingPower = 4.6
         camera.motionBlurIntensity = 0.06
         camera.saturation = 1.05
         camera.contrast = 0.03
         // A touch of lens character: fine grain and a hint of colour fringing.
-        camera.grainIntensity = 0.05
+        camera.grainIntensity = 0.045
         camera.grainIsColored = false
         camera.grainScale = 1.4
-        camera.colorFringeIntensity = 0.26
-        camera.colorFringeStrength = 1.05
+        camera.colorFringeIntensity = 0.18
+        camera.colorFringeStrength = 0.9
         camera.wantsDepthOfField = true
         camera.fStop = 3.2
         camera.apertureBladeCount = 7
@@ -702,12 +704,14 @@ final class MarbleEngine: NSObject, ObservableObject, AVAudioPlayerDelegate {
     private func resetBallMotion() {
         ballSpin = simd_quatf(angle: 0, axis: SIMD3(0, 1, 0))
         previousBallPosition = nil
+        lastBallVelocityY = 0
+        landingTime = -1000
     }
 
     private func applyBall(at time: Double, dt: Double) {
         guard let course else { return }
         let sample = course.sample(at: time)
-        let position = sample.position
+        var position = sample.position
         if let previous = previousBallPosition {
             let delta = position - previous
             let distance = simd_length(delta)
@@ -721,8 +725,27 @@ final class MarbleEngine: NSObject, ObservableObject, AVAudioPlayerDelegate {
                 let angle = distance / max(0.05, ballRadius)
                 ballSpin = simd_quatf(angle: angle, axis: axis) * ballSpin
             }
+
+            // A real marble compresses the moment it lands and rebounds a little.
+            // Detect the transition from falling to riding the new shelf.
+            let speedY = delta.y / max(0.001, Float(dt))
+            if lastBallVelocityY < -0.45 && speedY > -0.12 {
+                landingTime = time
+                shakeAmount = min(0.05, shakeAmount + 0.012)
+            }
+            lastBallVelocityY = speedY
         }
         previousBallPosition = position
+
+        // Small decaying rebound on the frame after a landing. The course itself
+        // stays exact, so seek and pause remain deterministic.
+        let sinceLanding = time - landingTime
+        if sinceLanding >= 0 && sinceLanding < 0.55 {
+            let t = sinceLanding
+            let bounce = Float(exp(-11 * t) * sin(t * 42)) * 0.035
+            position.y += bounce
+        }
+
         ballRoot.simdPosition = position
         ballRoot.simdOrientation = ballSpin
 
