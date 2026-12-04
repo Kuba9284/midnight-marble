@@ -37,9 +37,11 @@ final class StationRig {
     private var spinVelocity: Float = 0
     private var lastUpdate: Double = -1
     private var lastRipple: Double = -1000
+    private var spawnTime: Double = -1000
 
     private let baseNeonA: CGFloat
     private let baseNeonB: CGFloat
+    private let baseScale: Float = 0.76
 
     // MARK: build
 
@@ -50,7 +52,7 @@ final class StationRig {
         node.name = "station-\(station.index)-\(station.family.rawValue)"
         node.simdPosition = station.position
         inner = SCNNode()
-        inner.scale = SCNVector3(0.84, 0.84, 0.84)
+        inner.scale = SCNVector3(0.76, 0.76, 0.76)
         node.addChildNode(inner)
         neonA = library.makeNeon(palette.accentA, intensity: 2.4)
         neonB = library.makeNeon(palette.accentB, intensity: 1.9)
@@ -105,14 +107,21 @@ final class StationRig {
         backRim.simdPosition = SIMD3(0.06, 0.12, -0.635)
         inner.addChildNode(backRim)
 
-        // Black arm from the wall to the instrument.
+        // Black arm from the wall to the instrument. Stations on the near lane
+        // sit further off the wall, so the arm grows to keep every piece
+        // physically hung from the surface.
+        let wallZ = -max(0.36, station.position.z - 0.02)
         let arm = makeRod(
-            from: SIMD3(0.02, 0.52, -0.78),
+            from: SIMD3(0.02, 0.52, wallZ),
             to: SIMD3(0.02, 0.38, -0.40),
             radius: 0.032,
             material: library.glossBlack
         )
         inner.addChildNode(arm)
+
+        let anchor = makeSphere(radius: 0.055, material: library.chrome, segments: 10)
+        anchor.simdPosition = SIMD3(0.02, 0.52, wallZ + 0.012)
+        inner.addChildNode(anchor)
 
         // Signature rod with chrome weights, echoing the reference sculpture.
         let side: Float = station.index % 2 == 0 ? -1 : 1
@@ -582,6 +591,13 @@ final class StationRig {
 
     // MARK: performance
 
+    func beginSpawn(at time: Double) {
+        spawnTime = time
+        inner.scale = SCNVector3(0.01, 0.01, 0.01)
+        inner.simdPosition = SIMD3(0, 0, -0.40)
+        inner.opacity = 0
+    }
+
     func hit(at time: Double, strength: Float) {
         hitTime = time
         self.strength = max(0.25, min(1.25, strength))
@@ -595,8 +611,18 @@ final class StationRig {
     }
 
     func update(now: Double) {
+        updateSpawn(now: now)
+
         let u = now - hitTime
         if u < 0 { return }
+
+        // The whole instrument recoils into the wall on impact and springs
+        // back. This is what makes a hit feel like it transferred energy.
+        if u < 1.2 {
+            let recoil = Float(exp(-6.5 * u) * sin(30 * u)) * 0.085
+            inner.simdPosition = SIMD3(0, 0, -recoil)
+            inner.eulerAngles.x = recoil * 0.45
+        }
 
         if case .disc = motion {
             let elapsed = lastUpdate > 0 ? max(0, min(0.06, now - lastUpdate)) : 0
@@ -694,6 +720,24 @@ final class StationRig {
         )
     }
 
+    private func updateSpawn(now: Double) {
+        guard spawnTime > -999 else { return }
+        let p = max(0, min(1, (now - spawnTime) / 0.55))
+        if p >= 1 {
+            inner.scale = SCNVector3(baseScale, baseScale, baseScale)
+            inner.simdPosition = .zero
+            inner.opacity = 1
+            spawnTime = -1000
+            return
+        }
+        let eased = Float(1 - pow(Double(1 - p), 3))
+        let overshoot = 1 + 0.20 * sin(Float(p) * .pi * 2.4) * (1 - Float(p))
+        let s = baseScale * eased * overshoot
+        inner.scale = SCNVector3(s, s, s)
+        inner.simdPosition = SIMD3(0, 0, -0.40 * (1 - eased))
+        inner.opacity = CGFloat(eased)
+    }
+
     private func discPivot() -> SCNNode? {
         if case .disc(let node) = motion { return node }
         return nil
@@ -725,6 +769,8 @@ final class StationRig {
         case .gong(let pivot):
             pivot.eulerAngles = SCNVector3(0, 0, 0)
         }
+        inner.simdPosition = .zero
+        inner.eulerAngles = SCNVector3(0, 0, 0)
         neonA.emission.intensity = baseNeonA
         neonB.emission.intensity = baseNeonB
         rippleMaterial.transparency = 0

@@ -16,11 +16,13 @@ struct Station {
 }
 
 enum CourseSegmentKind: Equatable {
-    /// The marble is held on a rail for this segment.
+    /// The opening roll-in. This is the only segment with a full rail.
     case rail
-    /// The marble leaves the rail and falls to the next shelf.
+    /// A free bounce between two instruments.
+    case flight
+    /// A segment that contains a turn/drop. No rail; the marble falls.
     case drop
-    /// The run-out after the final note; no rail is built.
+    /// The run-out after the final note.
     case tail
 }
 
@@ -30,14 +32,15 @@ struct CourseSegment {
     let start: SIMD3<Float>
     let end: SIMD3<Float>
     let kind: CourseSegmentKind
+    /// Height of the bounce above the straight line between the two stations.
+    let arc: Float
 }
 
 struct PathPoint {
     var time: Double
     var position: SIMD3<Float>
     var tangent: SIMD3<Float> = .zero
-    /// Kind of the segment that ends at this point.
-    var kind: CourseSegmentKind = .rail
+    var kind: CourseSegmentKind = .flight
 }
 
 struct CourseSample {
@@ -46,93 +49,205 @@ struct CourseSample {
     var speed: Float { simd_length(velocity) }
 }
 
+/// The shape of the run. The marble travels along a serpentine in the x/z
+/// plane at a strictly constant horizontal speed, while the height drops
+/// smoothly through every turn. That gives the constant fast pace, the depth
+/// (near/far lanes) and the recurring free-fall drops in one path.
+struct CourseGeometry {
+    let speed: Float
+    let laneHalfWidth: Float
+    let zNear: Float
+    let zFar: Float
+    let turnRadius: Float
+    let laneLength: Float
+    let turnLength: Float
+    let descentRate: Float
+    let turnDrop: Float
+
+    init(
+        speed: Float,
+        laneHalfWidth: Float,
+        zNear: Float,
+        zFar: Float,
+        turnRadius: Float,
+        descentRate: Float,
+        turnDrop: Float
+    ) {
+        self.speed = speed
+        self.laneHalfWidth = laneHalfWidth
+        self.zNear = zNear
+        self.zFar = zFar
+        self.turnRadius = turnRadius
+        self.laneLength = 2 * laneHalfWidth
+        self.turnLength = Float.pi * turnRadius
+        self.descentRate = descentRate
+        self.turnDrop = turnDrop
+    }
+
+    var halfLoop: Float { laneLength + turnLength }
+    var loopLength: Float { 2 * halfLoop }
+
+    func distance(at time: Double) -> Float {
+        max(0, speed * Float(time))
+    }
+
+    struct Horizontal {
+        let x: Float
+        let z: Float
+        /// 0 on a straight lane, 0...1 through a turn.
+        let turnProgress: Float
+        /// Number of completed half-loops before this point.
+        let halfLoops: Int
+    }
+
+    /// Exact arc-length position on the serpentine. The four pieces per loop
+    /// are: near lane, right turn, far lane, left turn.
+    func horizontal(at s: Float) -> Horizontal {
+        let safe = max(0, s)
+        let n = Int((safe / halfLoop).rounded(.down))
+        var q = safe - Float(n) * halfLoop
+        if q < 0 { q = 0 }
+
+        if q < laneLength {
+            return Horizontal(
+                x: -laneHalfWidth + q,
+                z: zNear,
+                turnProgress: 0,
+                halfLoops: n
+            )
+        }
+        q -= laneLength
+
+        if q < turnLength {
+            let a = q / turnLength
+            let theta = Float.pi / 2 - Float.pi * a
+            let cz = (zNear + zFar) / 2
+            return Horizontal(
+                x: laneHalfWidth + turnRadius * cos(theta),
+                z: cz + turnRadius * sin(theta),
+                turnProgress: a,
+                halfLoops: n
+            )
+        }
+        q -= turnLength
+
+        if q < laneLength {
+            return Horizontal(
+                x: laneHalfWidth - q,
+                z: zFar,
+                turnProgress: 0,
+                halfLoops: n
+            )
+        }
+        q -= laneLength
+
+        let a = min(1, max(0, q / turnLength))
+        let theta = -Float.pi / 2 - Float.pi * a
+        let cz = (zNear + zFar) / 2
+        return Horizontal(
+            x: -laneHalfWidth + turnRadius * cos(theta),
+            z: cz + turnRadius * sin(theta),
+            turnProgress: a,
+            halfLoops: n
+        )
+    }
+
+    /// Height of the run at arc length `s`. Straight lanes drift down gently;
+    /// each turn adds a real drop, accelerating into the next lane.
+    func baseY(at s: Float) -> Float {
+        let h = horizontal(at: s)
+        let p = h.turnProgress
+        let turns = Float(h.halfLoops) + p * p
+        return -descentRate * max(0, s) - turnDrop * turns
+    }
+
+    /// Times at which the marble is at the apex of a turn.
+    func turnTimes(from start: Double, to end: Double) -> [Double] {
+        guard end > start else { return [] }
+        var times: [Double] = []
+        var n = 0
+        while n < 4000 {
+            let s = Float(n) * halfLoop + laneLength + turnLength / 2
+            let t = Double(s / speed)
+            if t > end { break }
+            if t >= start { times.append(t) }
+            n += 1
+        }
+        return times
+    }
+}
+
 struct MachineCourse {
     let stations: [Station]
     let path: [PathPoint]
     let segments: [CourseSegment]
     let duration: Double
     let startTime: Double
+    let geometry: CourseGeometry
+    let turnTimes: [Double]
+    let turnOwners: [Int]
 
     var startPosition: SIMD3<Float> {
         path.first?.position ?? .zero
     }
 
-    /// Samples the course at a moment in the performance. Rail segments use a
-    /// smooth Hermite curve; drop segments use a gentler-than-real gravity
-    /// curve so a fall reads as weight without turning into a teleport.
+    /// Samples the run at a moment in the performance. Horizontal motion is a
+    /// pure function of distance (constant speed); vertical motion is the lane
+    /// descent plus a bounce arc between stations.
     func sample(at time: Double) -> CourseSample {
-        guard path.count >= 2 else {
+        guard !segments.isEmpty else {
             return CourseSample(
                 position: path.first?.position ?? .zero,
                 velocity: .zero
             )
         }
-        let t = min(max(time, path[0].time), path[path.count - 1].time)
+        let t = min(max(time, segments[0].startTime), segments[segments.count - 1].endTime)
         var low = 0
-        var high = path.count - 1
-        while high - low > 1 {
+        var high = segments.count - 1
+        while low < high {
             let mid = (low + high) / 2
-            if path[mid].time <= t {
-                low = mid
+            if segments[mid].endTime <= t {
+                low = mid + 1
             } else {
                 high = mid
             }
         }
-        let p0 = path[low]
-        let p1 = path[high]
-        let dt = max(0.0001, p1.time - p0.time)
-        let u = min(max((t - p0.time) / dt, 0), 1)
+        let segment = segments[low]
+        let dt = max(0.0001, segment.endTime - segment.startTime)
+        let u = min(max((t - segment.startTime) / dt, 0), 1)
+        let uf = Float(u)
 
-        if p1.kind == .drop {
-            return dropSample(from: p0.position, to: p1.position, u: Float(u), dt: dt)
+        let s = geometry.distance(at: t)
+        let h = geometry.horizontal(at: s)
+        let ds: Float = 0.02
+        let s0 = max(0, s - ds)
+        let s1 = s + ds
+        let inv = 1 / max(0.0001, s1 - s0)
+        let h0 = geometry.horizontal(at: s0)
+        let h1 = geometry.horizontal(at: s1)
+        let vx = (h1.x - h0.x) * inv * geometry.speed
+        let vz = (h1.z - h0.z) * inv * geometry.speed
+
+        var y: Float
+        var vy: Float
+        if segment.kind == .rail {
+            // The opening ramp is a straight, readable slope.
+            y = segment.start.y + (segment.end.y - segment.start.y) * uf
+            vy = (segment.end.y - segment.start.y) / Float(dt)
+        } else {
+            let base = geometry.baseY(at: s)
+            let baseY0 = geometry.baseY(at: s0)
+            let baseY1 = geometry.baseY(at: s1)
+            let hop = segment.arc * 4 * uf * (1 - uf)
+            let hopVy = segment.arc * 4 * (1 - 2 * uf) / Float(dt)
+            y = base + hop
+            vy = (baseY1 - baseY0) * inv * geometry.speed + hopVy
         }
 
-        let u2 = u * u
-        let u3 = u2 * u
-        let h00 = 2 * u3 - 3 * u2 + 1
-        let h10 = u3 - 2 * u2 + u
-        let h01 = -2 * u3 + 3 * u2
-        let h11 = u3 - u2
-        let position = p0.position * Float(h00)
-            + p0.tangent * Float(dt * h10)
-            + p1.position * Float(h01)
-            + p1.tangent * Float(dt * h11)
-
-        let d00 = 6 * u2 - 6 * u
-        let d10 = 3 * u2 - 4 * u + 1
-        let d01 = -6 * u2 + 6 * u
-        let d11 = 3 * u2 - 2 * u
-        let velocity = (
-            p0.position * Float(d00)
-            + p0.tangent * Float(dt * d10)
-            + p1.position * Float(d01)
-            + p1.tangent * Float(dt * d11)
-        ) / Float(dt)
-        return CourseSample(position: position, velocity: velocity)
-    }
-
-    private func dropSample(
-        from start: SIMD3<Float>,
-        to end: SIMD3<Float>,
-        u: Float,
-        dt: Double
-    ) -> CourseSample {
-        // Horizontal motion stays roughly constant; vertical motion eases in.
-        // The exponent is lower than true gravity so short drops do not read as
-        // a snap on a phone screen.
-        let fall = Float(pow(Double(u), 1.55))
-        let position = SIMD3<Float>(
-            start.x + (end.x - start.x) * u,
-            start.y + (end.y - start.y) * fall,
-            start.z + (end.z - start.z) * u
+        return CourseSample(
+            position: SIMD3(h.x, y, h.z),
+            velocity: SIMD3(vx, vy, vz)
         )
-        let speedFactor = Float(1.55 * pow(Double(max(u, 0.0001)), 0.55))
-        let velocity = SIMD3<Float>(
-            (end.x - start.x) / Float(dt),
-            (end.y - start.y) * speedFactor / Float(dt),
-            (end.z - start.z) / Float(dt)
-        )
-        return CourseSample(position: position, velocity: velocity)
     }
 
     func stationIndex(atOrAfter time: Double) -> Int {
@@ -165,11 +280,13 @@ struct MachineCourse {
         return max(0, min(stations.count - 1, low - 1))
     }
 
-    /// Vertical level of the shelf the marble is currently riding. The camera
-    /// follows this instead of the ball's exact height, so a free-fall drop is
-    /// visible on screen rather than being cancelled out by camera motion.
+    /// Vertical level the camera follows. It holds the last instrument level
+    /// through a turn so the drop is visible, then eases to the new level.
     func shelfY(at time: Double) -> Float {
         guard !stations.isEmpty else { return 0 }
+        if let last = stations.last, time > last.time {
+            return sample(at: time).position.y
+        }
         return stations[stationIndex(atOrBefore: time)].position.y
     }
 
@@ -196,15 +313,24 @@ struct MachineCourse {
         }
         return nil
     }
+
+    /// The turn guard that belongs to a given station, if any. Assigning each
+    /// turn to its nearest station keeps rails from being built twice.
+    func turnTime(ownedBy stationIndex: Int) -> Double? {
+        for (index, owner) in turnOwners.enumerated() where owner == stationIndex {
+            return turnTimes[index]
+        }
+        return nil
+    }
 }
 
 // MARK: - Builder
 
 enum CourseBuilder {
 
-    /// Builds a descending marble run with real free-fall gaps. Every station is
-    /// reached exactly on its note; rails exist only on the guided stretches
-    /// (including the short launch lip and landing ramp of every drop).
+    /// Builds the run. Every station is reached exactly on its note; the
+    /// marble travels between them at a constant horizontal speed and drops
+    /// through each turn. Only the opening ramp and the turn apexes get rails.
     static func build(events: [HitEvent], audioDuration: Double) -> MachineCourse {
         let notes = events
             .filter { $0.t.isFinite }
@@ -213,125 +339,48 @@ enum CourseBuilder {
             return emptyCourse(duration: max(audioDuration, 8))
         }
 
-        let sectionLength = MoodDirector.sectionLength
-        let rowHalfWidth: Float = 3.15
-        let rowHeight: Float = 2.15
-        let stepDropHeight: Float = 1.15
-        let shelfLength = 4
-        let railZ: Float = 0.79
+        let geometry = CourseGeometry(
+            speed: 4.6,
+            laneHalfWidth: 2.35,
+            zNear: 1.75,
+            zFar: 0.65,
+            turnRadius: 0.55,
+            descentRate: 0.05,
+            turnDrop: 1.20
+        )
 
-        var path: [PathPoint] = []
-        var stations: [Station] = []
-
-        var x: Float = -rowHalfWidth
-        var y: Float = 0
-        var z: Float = railZ
-        var direction: Float = 1
-        var row = 0
-        var stationsSinceDrop = 0
-
-        let firstTime = max(0, notes[0].t)
-        let rollInStart = 0.0
-        let approachTime: Double
-        if firstTime > 0.55 {
-            approachTime = max(0.20, min(firstTime * 0.55, firstTime - 0.18))
-        } else {
-            approachTime = 0.10
+        // Station times stay locked to the music. A tiny minimum keeps two
+        // simultaneous notes from landing on the same point.
+        var times: [Double] = []
+        times.reserveCapacity(notes.count)
+        for (index, note) in notes.enumerated() {
+            let t: Double
+            if index == 0 {
+                t = max(0.08, note.t)
+            } else {
+                t = max(note.t, times[index - 1] + 0.06)
+            }
+            times.append(t)
         }
 
-        // The marble waits high on the wall, above and left of the first note.
-        path.append(PathPoint(
-            time: rollInStart,
-            position: SIMD3(x - 0.25, y + 1.85, z - 0.04)
-        ))
-        path.append(PathPoint(
-            time: approachTime,
-            position: SIMD3(x - 0.05, y + 0.72, z),
-            kind: .rail
-        ))
-        var previousTime = approachTime
+        let sectionLength = MoodDirector.sectionLength
+        var stations: [Station] = []
+        var positions: [SIMD3<Float>] = []
+        stations.reserveCapacity(notes.count)
+        positions.reserveCapacity(notes.count)
 
         for (index, note) in notes.enumerated() {
-            // Preserve performance order even if two notes share a timestamp.
-            let t = max(note.t, previousTime + 0.055)
-            let gap = max(0.001, t - previousTime)
-            let dt = max(0.10, gap)
-            let step = min(1.15, max(0.55, Float(dt) * 2.2))
+            let t = times[index]
+            let s = geometry.distance(at: t)
+            let h = geometry.horizontal(at: s)
+            let position = SIMD3<Float>(h.x, geometry.baseY(at: s), h.z)
 
-            let atRowEnd = (direction > 0 && x + step > rowHalfWidth) ||
-                (direction < 0 && x - step < -rowHalfWidth)
-            // A drop needs airtime. In fast passages the marble takes a banked
-            // rail turn instead, so it is guided through the corner rather than
-            // snapped down in a fraction of a beat.
-            let canDrop = gap >= 0.52
-            // A regular shelf break keeps drops coming even in dense passages.
-            let atShelfBreak = !atRowEnd && canDrop && stationsSinceDrop >= shelfLength
+            let ds: Float = 0.02
+            let a = geometry.horizontal(at: max(0, s - ds))
+            let b = geometry.horizontal(at: s + ds)
+            let direction: Float = (b.x - a.x) >= 0 ? 1 : -1
 
-            if atRowEnd && !canDrop {
-                // Tight U-turn on the rail: reverse and step back from the edge.
-                direction *= -1
-                x += direction * step
-                z = railZ + sin(Float(index) * 0.63) * 0.045
-                path.append(PathPoint(
-                    time: t,
-                    position: SIMD3(x, y, z),
-                    kind: .rail
-                ))
-            } else if atRowEnd || atShelfBreak {
-                let dropHeight = atRowEnd ? rowHeight : stepDropHeight
-                // Spend most of the note gap in the air. The short lip and
-                // landing are the only rail pieces around a drop, so the fall
-                // reads as a real gap instead of a continuous track.
-                let lipTime = previousTime + max(0.006, gap * 0.12)
-                let landTime = min(t - 0.004, previousTime + gap * 0.90)
-
-                let lipX = x + direction * 0.30
-                let lipY = y - 0.06
-                let landX = lipX + direction * 0.06
-                let nextY = y - dropHeight
-                let landY = nextY + 0.05
-
-                if landTime > lipTime + 0.003 {
-                    path.append(PathPoint(
-                        time: lipTime,
-                        position: SIMD3(lipX, lipY, z + 0.01),
-                        kind: .rail
-                    ))
-                    path.append(PathPoint(
-                        time: landTime,
-                        position: SIMD3(landX, landY, z + 0.02),
-                        kind: .drop
-                    ))
-                }
-
-                y = nextY
-                stationsSinceDrop = 0
-                if atRowEnd {
-                    row += 1
-                    direction *= -1
-                    x = landX + direction * 0.26
-                    z = railZ + sin(Float(row) * 0.9) * 0.045
-                } else {
-                    x = landX + direction * 0.26
-                    z = railZ + sin(Float(index) * 0.63) * 0.045
-                }
-
-                path.append(PathPoint(
-                    time: t,
-                    position: SIMD3(x, y, z),
-                    kind: .rail
-                ))
-            } else {
-                x += direction * step
-                z = railZ + sin(Float(index) * 0.63) * 0.045
-                path.append(PathPoint(
-                    time: t,
-                    position: SIMD3(x, y, z),
-                    kind: .rail
-                ))
-            }
-
-            let position = path[path.count - 1].position
+            positions.append(position)
             stations.append(Station(
                 index: index,
                 time: t,
@@ -340,75 +389,108 @@ enum CourseBuilder {
                 pitch: note.pitch,
                 velocity: note.velocity,
                 mood: Int(max(0, t) / sectionLength) % MoodPalette.all.count,
-                row: row,
+                row: Int((s / geometry.halfLoop).rounded(.down)),
                 direction: direction
             ))
-            stationsSinceDrop += 1
-            previousTime = t
         }
 
-        // Run-out after the final note: no rail, the marble rolls into the dark.
-        let lastT = previousTime
-        let end = max(audioDuration, lastT + 2.6)
-        let mid = min(end - 0.15, lastT + max(0.6, (end - lastT) * 0.42))
-        x += direction * 0.85
-        y -= 0.30
-        path.append(PathPoint(time: mid, position: SIMD3(x, y, z), kind: .tail))
-        x += direction * 1.5
-        y -= 1.6
-        path.append(PathPoint(time: end, position: SIMD3(x, y, z), kind: .tail))
+        // Opening ramp: the marble waits high above the first lane and rolls
+        // down onto it, arriving exactly with the first note.
+        let startTime = 0.0
+        let startS = geometry.distance(at: times[0])
+        let startH = geometry.horizontal(at: 0)
+        let startY = geometry.baseY(at: startS) + 1.9
+        let startPosition = SIMD3<Float>(startH.x, startY, startH.z)
 
-        var smooth = path.sorted { $0.time < $1.time }
-        // Remove accidental duplicate timestamps.
-        var deduped: [PathPoint] = []
-        for point in smooth {
-            if let last = deduped.last, abs(last.time - point.time) < 0.002 {
-                deduped[deduped.count - 1] = point
-            } else {
-                deduped.append(point)
-            }
-        }
-        smooth = deduped
+        var path: [PathPoint] = [
+            PathPoint(time: startTime, position: startPosition, kind: .rail)
+        ]
+        path.append(contentsOf: zip(times, positions).map {
+            PathPoint(time: $0.0, position: $0.1, kind: .flight)
+        })
 
-        for i in smooth.indices {
-            let a = smooth[max(0, i - 1)]
-            let b = smooth[min(smooth.count - 1, i + 1)]
-            let span = max(0.001, b.time - a.time)
-            var tangent = (b.position - a.position) / Float(span)
-            let speed = simd_length(tangent)
-            if speed > 7.5 {
-                tangent *= 7.5 / speed
-            }
-            smooth[i].tangent = tangent
-        }
+        let lastTime = times[times.count - 1]
+        let turns = geometry.turnTimes(from: times[0], to: lastTime)
 
         var segments: [CourseSegment] = []
-        segments.reserveCapacity(max(0, smooth.count - 1))
-        for i in 1..<smooth.count {
-            let a = smooth[i - 1]
-            let b = smooth[i]
+        segments.reserveCapacity(times.count + 1)
+        segments.append(CourseSegment(
+            startTime: startTime,
+            endTime: times[0],
+            start: startPosition,
+            end: positions[0],
+            kind: .rail,
+            arc: 0
+        ))
+
+        for index in 1..<times.count {
+            let start = times[index - 1]
+            let finish = times[index]
+            let containsTurn = turns.contains { $0 >= start && $0 <= finish }
             segments.append(CourseSegment(
-                startTime: a.time,
-                endTime: b.time,
-                start: a.position,
-                end: b.position,
-                kind: b.kind
+                startTime: start,
+                endTime: finish,
+                start: positions[index - 1],
+                end: positions[index],
+                kind: containsTurn ? .drop : .flight,
+                arc: containsTurn ? 0 : 0.52
             ))
+        }
+
+        let end = max(audioDuration, lastTime + 2.4)
+        let endS = geometry.distance(at: end)
+        let endH = geometry.horizontal(at: endS)
+        let endPosition = SIMD3<Float>(endH.x, geometry.baseY(at: endS), endH.z)
+        path.append(PathPoint(time: end, position: endPosition, kind: .tail))
+        segments.append(CourseSegment(
+            startTime: lastTime,
+            endTime: end,
+            start: positions[positions.count - 1],
+            end: endPosition,
+            kind: .tail,
+            arc: 0
+        ))
+
+        var owners: [Int] = []
+        owners.reserveCapacity(turns.count)
+        for turn in turns {
+            var best = 0
+            var bestDistance = Double.greatestFiniteMagnitude
+            for (index, t) in times.enumerated() {
+                let distance = abs(t - turn)
+                if distance < bestDistance {
+                    bestDistance = distance
+                    best = index
+                }
+            }
+            owners.append(best)
         }
 
         return MachineCourse(
             stations: stations,
-            path: smooth,
+            path: path,
             segments: segments,
             duration: end,
-            startTime: smooth.first?.time ?? 0
+            startTime: startTime,
+            geometry: geometry,
+            turnTimes: turns,
+            turnOwners: owners
         )
     }
 
     private static func emptyCourse(duration: Double) -> MachineCourse {
+        let geometry = CourseGeometry(
+            speed: 4.6,
+            laneHalfWidth: 2.35,
+            zNear: 1.75,
+            zFar: 0.65,
+            turnRadius: 0.55,
+            descentRate: 0.05,
+            turnDrop: 1.20
+        )
         let points = [
-            PathPoint(time: 0, position: SIMD3(-3, 2, 0.79), tangent: SIMD3(0, 0, 0)),
-            PathPoint(time: duration, position: SIMD3(3, -2, 0.79), tangent: SIMD3(0, 0, 0), kind: .tail)
+            PathPoint(time: 0, position: SIMD3(-2.6, 1.9, 1.75), tangent: SIMD3(0, 0, 0)),
+            PathPoint(time: duration, position: SIMD3(2.6, -2, 0.55), tangent: SIMD3(0, 0, 0), kind: .tail)
         ]
         let segments = [
             CourseSegment(
@@ -416,7 +498,8 @@ enum CourseBuilder {
                 endTime: duration,
                 start: points[0].position,
                 end: points[1].position,
-                kind: .tail
+                kind: .tail,
+                arc: 0
             )
         ]
         return MachineCourse(
@@ -424,7 +507,10 @@ enum CourseBuilder {
             path: points,
             segments: segments,
             duration: duration,
-            startTime: 0
+            startTime: 0,
+            geometry: geometry,
+            turnTimes: [],
+            turnOwners: []
         )
     }
 }

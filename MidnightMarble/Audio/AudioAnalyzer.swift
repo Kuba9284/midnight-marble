@@ -254,7 +254,7 @@ final class AudioAnalyzer {
         // average. The machine should follow the music, not machine-gun it.
         // A hit roughly every second leaves enough airtime for the marble to
         // visibly fall between shelves, which is the whole point of the run.
-        let minimumGap = max(1, Int(0.24 * analysisRate / Double(hop)))
+        let minimumGap = max(1, Int(0.32 * analysisRate / Double(hop)))
         let windowFrames = max(1, Int(1.8 * analysisRate / Double(hop)))
         var filtered: [(index: Int, strength: Float)] = []
         for peak in peaks.sorted(by: { $0.index < $1.index }) {
@@ -282,7 +282,7 @@ final class AudioAnalyzer {
 
         // Keeping only the strongest peaks can leave little clusters. A final
         // pass spaces the surviving hits so the marble always gets travel time.
-        let readableGap = max(1, Int(0.34 * analysisRate / Double(hop)))
+        let readableGap = max(1, Int(0.46 * analysisRate / Double(hop)))
         var spaced: [(index: Int, strength: Float)] = []
         for peak in filtered {
             if let last = spaced.last, peak.index - last.index < readableGap {

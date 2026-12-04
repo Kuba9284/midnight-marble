@@ -84,6 +84,18 @@ offline with Accelerate:
    to classify each hit into one of eight instrument families and to estimate pitch.
 5. Events are quantised to a consonant seven-note scale and laid out on the course.
 
+## The run
+
+The course is a constant-speed 3D serpentine rather than a flat track. Stations sit at
+`speed × beat gap` along the path (4.6 units/s), so the marble never slows down and two
+instruments can never occupy the same spot. The serpentine crosses a near lane and a far
+lane, and every turn is also a real drop to the next level — the recurring free fall.
+
+Between stations the marble is in free flight, bouncing off each instrument. On impact the
+instrument recoils into the wall and springs back with an overshoot. Rails are limited to
+the opening ramp and a single curved chrome bumper on the outside of each turn; there is no
+continuous track through the run.
+
 ## Project structure
 
 ```

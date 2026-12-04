@@ -235,44 +235,36 @@ enum RailFactory {
         let stations = course.stations
         guard stations.indices.contains(stationIndex) else { return nil }
         let station = stations[stationIndex]
-        guard let index = course.segmentIndex(endingAt: station.time) else { return nil }
 
-        // Build the rail that arrives at this station. On a drop landing that is
-        // the short catch ramp; on a normal station it is the shelf run.
-        var pieces: [(start: Double, end: Double)] = []
-        let incoming = course.segments[index]
-        if incoming.kind == .rail {
-            pieces.append((start: incoming.startTime, end: incoming.endTime))
+        // Rails are deliberately rare: the opening ramp is a short track, and
+        // each fast turn gets a single curved chrome bumper. The straights are
+        // free flight, so the run reads as a marble bouncing through the
+        // instruments rather than a train.
+        var trackPieces: [(start: Double, end: Double)] = []
+        if stationIndex == 0, course.startTime < station.time - 0.05 {
+            trackPieces.append((start: course.startTime, end: station.time - 0.03))
         }
+        let guardTurn = course.turnTime(ownedBy: stationIndex)
 
-        // The first station also owns the roll-in from the gate.
-        if stationIndex == 0,
-           incoming.kind == .rail,
-           course.startTime < incoming.startTime - 0.004 {
-            pieces.append((start: course.startTime, end: incoming.startTime))
-        }
-
-        // If this station was reached by a drop, the previous station owns the
-        // launch lip. Build it here so the lip and the landing ramp appear
-        // together and the empty fall stays empty.
-        if index >= 2, course.segments[index - 1].kind == .drop {
-            let lip = course.segments[index - 2]
-            if lip.kind == .rail, lip.endTime - lip.startTime > 0.004 {
-                pieces.append((start: lip.startTime, end: lip.endTime))
-            }
-        }
-
-        guard !pieces.isEmpty else { return nil }
+        guard !trackPieces.isEmpty || guardTurn != nil else { return nil }
 
         let rails = MeshBuilder()
         let chrome = MeshBuilder()
         let accents = MeshBuilder()
-        for piece in pieces {
+        for piece in trackPieces {
             appendRailPiece(
                 course: course,
                 startTime: piece.start,
                 endTime: piece.end,
                 rails: rails,
+                chrome: chrome,
+                accents: accents
+            )
+        }
+        if let turn = guardTurn {
+            appendGuardPiece(
+                course: course,
+                turn: turn,
                 chrome: chrome,
                 accents: accents
             )
@@ -299,6 +291,50 @@ enum RailFactory {
             container.addChildNode(node)
         }
         return container
+    }
+
+    /// A single curved chrome bumper on the outside of a turn. It is a guide,
+    /// not a track: no ties, no second rail, just one polished bar the marble
+    /// brushes past as it changes direction.
+    private static func appendGuardPiece(
+        course: MachineCourse,
+        turn: Double,
+        chrome: MeshBuilder,
+        accents: MeshBuilder
+    ) {
+        let half: Double = 0.17
+        let start = max(course.startTime, turn - half)
+        let end = min(course.duration, turn + half)
+        let span = end - start
+        guard span > 0.01 else { return }
+
+        let sampleCount = max(8, min(28, Int(span * 90) + 8))
+        let apex = course.sample(at: turn).position
+        let outward: Float = apex.x >= 0 ? 1 : -1
+
+        var guardPoints: [SIMD3<Float>] = []
+        guardPoints.reserveCapacity(sampleCount + 1)
+        for i in 0...sampleCount {
+            let u = Double(i) / Double(sampleCount)
+            let p = course.sample(at: start + span * u).position
+            guardPoints.append(SIMD3(p.x + outward * 0.30, p.y + 0.04, p.z))
+        }
+        chrome.addTube(points: guardPoints, radius: 0.028, sides: 6)
+
+        // Anchor the bumper to the wall at both ends and at the apex.
+        let anchors = [0, sampleCount / 2, sampleCount]
+        for i in anchors {
+            let p = guardPoints[i]
+            let wall = SIMD3<Float>(p.x, p.y, 0.015)
+            chrome.addTube(points: [wall, p], radius: 0.016, sides: 5)
+            chrome.addSphere(center: wall + SIMD3(0, 0, 0.01), radius: 0.04, segments: 7, rings: 5)
+            accents.addSphere(
+                center: p + SIMD3(-outward * 0.018, 0, 0),
+                radius: 0.022,
+                segments: 6,
+                rings: 4
+            )
+        }
     }
 
     private static func appendRailPiece(

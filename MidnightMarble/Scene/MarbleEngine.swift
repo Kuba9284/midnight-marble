@@ -763,22 +763,24 @@ final class MarbleEngine: NSObject, ObservableObject, AVAudioPlayerDelegate {
         let intro = !hasBegun && showIntro
         let shelfY = course.shelfY(at: time)
         let drift = intro ? idleClock * 0.055 : time * 0.045
-        let orbitX = sin(Float(drift) * 1.7) * 0.42
+        let orbitX = sin(Float(drift) * 1.7) * 0.22
         let orbitY = cos(Float(drift) * 1.13) * 0.18
         let dolly = sin(Float(drift) * 0.73) * 0.38
 
         // Follow the shelf level, not the ball's exact height. During a drop the
         // ball falls through the frame while the camera holds, then eases down
-        // to the new shelf — a drop you can actually see.
+        // to the new shelf — a drop you can actually see. A little depth follow
+        // keeps the marble from growing or shrinking as it weaves between lanes.
+        let depthOffset = sample.position.z - 0.85
         let target = SIMD3<Float>(
-            sample.position.x * 0.58 + 0.08,
+            sample.position.x * 0.68 + 0.08,
             shelfY + (intro ? 0.55 : 0.30),
-            0.85
+            0.85 + depthOffset * 0.35
         )
         let desiredPosition = SIMD3<Float>(
-            sample.position.x * 0.52 + orbitX,
+            sample.position.x * 0.66 + orbitX,
             shelfY + (intro ? 2.05 : 1.85) + orbitY,
-            9.4 + dolly + (intro ? 0.7 : 0)
+            9.4 + dolly + depthOffset * 0.35 + (intro ? 0.7 : 0)
         )
 
         if !cameraInitialised {
@@ -917,6 +919,9 @@ final class MarbleEngine: NSObject, ObservableObject, AVAudioPlayerDelegate {
         guard activeRigs[station.index] == nil else { return }
         let palette = MoodPalette.all[((station.mood % MoodPalette.all.count) + MoodPalette.all.count) % MoodPalette.all.count]
         let rig = StationRig(station: station, palette: palette, library: materials)
+        if timeline < station.time - 0.65 {
+            rig.beginSpawn(at: timeline)
+        }
         machineRoot.addChildNode(rig.node)
         activeRigs[station.index] = rig
 
