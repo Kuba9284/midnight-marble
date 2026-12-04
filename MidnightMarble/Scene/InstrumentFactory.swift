@@ -683,6 +683,15 @@ final class StationRig {
         if u > 2.0 && rippleMaterial.transparency > 0 {
             rippleMaterial.transparency = 0
         }
+
+        // Slow per-station shimmer so the machine reads as powered even between
+        // hits, without washing out the brighter strike glow.
+        let idle = 0.12 + 0.07 * sin(now * 1.6 + Double(station.index) * 0.8)
+        neonA.emission.intensity = max(neonA.emission.intensity, baseNeonA + CGFloat(idle))
+        neonB.emission.intensity = max(
+            neonB.emission.intensity,
+            baseNeonB + CGFloat(idle * 0.6)
+        )
     }
 
     private func discPivot() -> SCNNode? {
