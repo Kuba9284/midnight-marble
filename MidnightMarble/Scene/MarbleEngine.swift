@@ -773,14 +773,14 @@ final class MarbleEngine: NSObject, ObservableObject, AVAudioPlayerDelegate {
         // keeps the marble from growing or shrinking as it weaves between lanes.
         let depthOffset = sample.position.z - 0.85
         let target = SIMD3<Float>(
-            sample.position.x * 0.68 + 0.08,
+            sample.position.x * 0.70 + 0.08,
             shelfY + (intro ? 0.55 : 0.30),
             0.85 + depthOffset * 0.35
         )
         let desiredPosition = SIMD3<Float>(
-            sample.position.x * 0.66 + orbitX,
+            sample.position.x * 0.68 + orbitX,
             shelfY + (intro ? 2.05 : 1.85) + orbitY,
-            9.4 + dolly + depthOffset * 0.35 + (intro ? 0.7 : 0)
+            8.4 + dolly + depthOffset * 0.35 + (intro ? 0.7 : 0)
         )
 
         if !cameraInitialised {
