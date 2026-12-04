@@ -157,13 +157,13 @@ final class MarbleEngine: NSObject, ObservableObject, AVAudioPlayerDelegate {
         camera.wantsHDR = true
         camera.wantsExposureAdaptation = false
         camera.exposureOffset = 0
-        camera.bloomIntensity = 0.95
-        camera.bloomThreshold = 0.72
-        camera.bloomBlurRadius = 15
-        camera.vignettingIntensity = 1.35
-        camera.vignettingPower = 2.1
-        camera.motionBlurIntensity = 0.16
-        camera.saturation = 1.07
+        camera.bloomIntensity = 0.72
+        camera.bloomThreshold = 0.78
+        camera.bloomBlurRadius = 13
+        camera.vignettingIntensity = 0.26
+        camera.vignettingPower = 3.6
+        camera.motionBlurIntensity = 0.08
+        camera.saturation = 1.05
         camera.contrast = 0.03
         camera.wantsDepthOfField = true
         camera.fStop = 2.8
@@ -919,7 +919,7 @@ final class MarbleEngine: NSObject, ObservableObject, AVAudioPlayerDelegate {
     private func buildStartSet() {
         decorRoot.childNodes.forEach { $0.removeFromParentNode() }
         guard let course, let first = course.stations.first else { return }
-        let start = course.path.first?.position ?? first.position
+        let start = course.startPosition
 
         // Gate ring the marble emerges from.
         let gateRoot = SCNNode()

@@ -235,27 +235,96 @@ enum RailFactory {
         let stations = course.stations
         guard stations.indices.contains(stationIndex) else { return nil }
         let station = stations[stationIndex]
-        let t0: Double
-        if stationIndex == 0 {
-            t0 = course.startTime
-        } else {
-            t0 = stations[stationIndex - 1].time
+        guard let index = course.segmentIndex(endingAt: station.time) else { return nil }
+
+        // Build the rail that arrives at this station. On a drop landing that is
+        // the short catch ramp; on a normal station it is the shelf run.
+        var pieces: [(start: Double, end: Double)] = []
+        let incoming = course.segments[index]
+        if incoming.kind == .rail {
+            pieces.append((start: incoming.startTime, end: incoming.endTime))
         }
-        let t1 = station.time
-        let span = max(0.001, t1 - t0)
-        let sampleCount = max(14, min(64, Int(span * 38) + 12))
+
+        // The first station also owns the roll-in from the gate.
+        if stationIndex == 0,
+           incoming.kind == .rail,
+           course.startTime < incoming.startTime - 0.004 {
+            pieces.append((start: course.startTime, end: incoming.startTime))
+        }
+
+        // If this station was reached by a drop, the previous station owns the
+        // launch lip. Build it here so the lip and the landing ramp appear
+        // together and the empty fall stays empty.
+        if index >= 2, course.segments[index - 1].kind == .drop {
+            let lip = course.segments[index - 2]
+            if lip.kind == .rail, lip.endTime - lip.startTime > 0.004 {
+                pieces.append((start: lip.startTime, end: lip.endTime))
+            }
+        }
+
+        guard !pieces.isEmpty else { return nil }
+
+        let rails = MeshBuilder()
+        let chrome = MeshBuilder()
+        let accents = MeshBuilder()
+        for piece in pieces {
+            appendRailPiece(
+                course: course,
+                startTime: piece.start,
+                endTime: piece.end,
+                rails: rails,
+                chrome: chrome,
+                accents: accents
+            )
+        }
+
+        let container = SCNNode()
+        container.name = "rail-\(stationIndex)"
+        if let geometry = rails.buildGeometry() {
+            let node = SCNNode(geometry: geometry)
+            node.geometry?.firstMaterial = railMaterial
+            node.castsShadow = true
+            container.addChildNode(node)
+        }
+        if let geometry = chrome.buildGeometry() {
+            let node = SCNNode(geometry: geometry)
+            node.geometry?.firstMaterial = chromeMaterial
+            node.castsShadow = true
+            container.addChildNode(node)
+        }
+        if let geometry = accents.buildGeometry() {
+            let node = SCNNode(geometry: geometry)
+            node.geometry?.firstMaterial = accentMaterial
+            node.castsShadow = false
+            container.addChildNode(node)
+        }
+        return container
+    }
+
+    private static func appendRailPiece(
+        course: MachineCourse,
+        startTime: Double,
+        endTime: Double,
+        rails: MeshBuilder,
+        chrome: MeshBuilder,
+        accents: MeshBuilder
+    ) {
+        let span = endTime - startTime
+        guard span > 0.004 else { return }
+        let sampleCount = max(10, min(56, Int(span * 42) + 10))
 
         var centers: [SIMD3<Float>] = []
         var laterals: [SIMD3<Float>] = []
         var tangents: [SIMD3<Float>] = []
         for i in 0...sampleCount {
             let u = Double(i) / Double(sampleCount)
-            let time = t0 + span * u
+            let time = startTime + span * u
             let sample = course.sample(at: time)
             var tangent = sample.velocity
             if simd_length(tangent) < 1e-5 {
-                let prev = stations[max(0, stationIndex - 1)]
-                tangent = station.position - prev.position
+                let a = course.sample(at: max(startTime, time - 0.01)).position
+                let b = course.sample(at: min(endTime, time + 0.01)).position
+                tangent = b - a
             }
             if simd_length(tangent) < 1e-5 {
                 tangent = SIMD3<Float>(1, 0, 0)
@@ -281,12 +350,8 @@ enum RailFactory {
             railB.append(c - laterals[i] * railHalfWidth)
         }
 
-        let rails = MeshBuilder()
         rails.addTube(points: railA, radius: 0.026, sides: 5)
         rails.addTube(points: railB, radius: 0.026, sides: 5)
-
-        let chrome = MeshBuilder()
-        let accents = MeshBuilder()
 
         // Cross ties.
         var tieDistance: Float = 0
@@ -340,27 +405,5 @@ enum RailFactory {
                 accents.addSphere(center: p, radius: 0.022, segments: 6, rings: 4)
             }
         }
-
-        let container = SCNNode()
-        container.name = "rail-\(stationIndex)"
-        if let geometry = rails.buildGeometry() {
-            let node = SCNNode(geometry: geometry)
-            node.geometry?.firstMaterial = railMaterial
-            node.castsShadow = true
-            container.addChildNode(node)
-        }
-        if let geometry = chrome.buildGeometry() {
-            let node = SCNNode(geometry: geometry)
-            node.geometry?.firstMaterial = chromeMaterial
-            node.castsShadow = true
-            container.addChildNode(node)
-        }
-        if let geometry = accents.buildGeometry() {
-            let node = SCNNode(geometry: geometry)
-            node.geometry?.firstMaterial = accentMaterial
-            node.castsShadow = false
-            container.addChildNode(node)
-        }
-        return container
     }
 }

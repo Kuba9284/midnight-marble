@@ -101,6 +101,9 @@ struct ContentView: View {
         .onAppear {
             UIApplication.shared.isIdleTimerDisabled = true
             scrubValue = engine.currentTime
+            #if DEBUG
+            applyDebugLaunchArguments()
+            #endif
         }
         .onDisappear {
             UIApplication.shared.isIdleTimerDisabled = false
@@ -301,6 +304,21 @@ struct ContentView: View {
         let total = Int(clamped.rounded(.down))
         return String(format: "%d:%02d", total / 60, total % 60)
     }
+
+    #if DEBUG
+    /// Used by the simulator screenshot smoke test; harmless in normal runs.
+    private func applyDebugLaunchArguments() {
+        let arguments = ProcessInfo.processInfo.arguments
+        if let index = arguments.firstIndex(of: "--seek"),
+           index + 1 < arguments.count,
+           let time = Double(arguments[index + 1]) {
+            engine.seek(to: time)
+            engine.play()
+        } else if arguments.contains("--autoplay") {
+            engine.play()
+        }
+    }
+    #endif
 }
 
 // MARK: - Scrubber

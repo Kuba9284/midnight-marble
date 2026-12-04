@@ -134,8 +134,7 @@ final class AudioAnalyzer {
         var real = [Float](repeating: 0, count: fftSize / 2)
         var imag = [Float](repeating: 0, count: fftSize / 2)
         var windowed = [Float](repeating: 0, count: fftSize)
-        var magnitudes = [Float](repeating: 0, count: fftSize / 2)
-        var previous = [Float](repeating: 0, count: fftSize / 2)
+        var previousLog = [Float](repeating: 0, count: fftSize / 2)
 
         let frameCount = max(0, (samples.count - fftSize) / hop + 1)
         guard frameCount > 2 else { return [] }
@@ -180,9 +179,12 @@ final class AudioAnalyzer {
                         let re = realBase[bin]
                         let im = imagBase[bin]
                         let magnitude = sqrt(re * re + im * im)
-                        magnitudes[bin] = magnitude
-                        let delta = magnitude - previous[bin]
+                        // Log compression keeps quiet details audible in the
+                        // flux and stops bass hits from dominating every frame.
+                        let logMagnitude = Float(log(Double(1 + magnitude * 6)))
+                        let delta = logMagnitude - previousLog[bin]
                         if delta > 0 { localFlux += delta }
+                        previousLog[bin] = logMagnitude
                         let frequency = Float(bin) * binHz
                         let energy = magnitude * magnitude
                         if frequency < 180 {
@@ -201,11 +203,8 @@ final class AudioAnalyzer {
                     }
                 }
             }
-            magnitudes[0] = 0
-            previous = magnitudes
-
             let totalEnergy = lowEnergy + midEnergy + highEnergy
-            flux[frame] = localFlux / Float(fftSize)
+            flux[frame] = localFlux / Float(nyquistBin)
             lowRatio[frame] = totalEnergy > 0 ? lowEnergy / totalEnergy : 0
             highRatio[frame] = totalEnergy > 0 ? highEnergy / totalEnergy : 0
             centroid[frame] = sumMagnitude > 0 ? weightedFrequency / sumMagnitude : 0
@@ -218,60 +217,67 @@ final class AudioAnalyzer {
             }
         }
 
-        // Adaptive onset threshold from a local average of the spectral flux.
-        var prefix = [Float](repeating: 0, count: frameCount + 1)
-        for i in 0..<frameCount {
-            prefix[i + 1] = prefix[i] + flux[i]
-        }
-        let radius = Int(0.55 * analysisRate / Double(hop))
+        // Global noise floor: onsets should stand out from the track as a whole.
+        var sortedFlux = flux
+        sortedFlux.sort()
+        let p75Index = min(frameCount - 1, max(0, Int(Double(frameCount) * 0.75)))
+        let floor = max(0.0012, sortedFlux[p75Index] * 0.55)
+
+        // Median-relative threshold. A median is far more stable than a mean in
+        // music with a loud kick drum or sustained pads.
+        let radius = max(4, Int(0.42 * analysisRate / Double(hop)))
+        var thresholds = [Float](repeating: 0, count: frameCount)
         var isPeak = [Bool](repeating: false, count: frameCount)
-        let minimumGap = Int(0.115 * analysisRate / Double(hop))
 
         for i in 1..<(frameCount - 1) {
             let lo = max(0, i - radius)
             let hi = min(frameCount - 1, i + radius)
-            let local = (prefix[hi + 1] - prefix[lo]) / Float(hi - lo + 1)
-            let threshold = local * 1.55 + 0.0004
+            var localWindow = Array(flux[lo...hi])
+            localWindow.sort()
+            let median = localWindow[localWindow.count / 2]
+            let threshold = max(median * 1.4, floor)
+            thresholds[i] = threshold
             if flux[i] <= threshold { continue }
             if flux[i] < flux[i - 1] || flux[i] < flux[i + 1] { continue }
-            if loudness[i] < 0.0015 { continue }
+            if loudness[i] < 0.0018 { continue }
             isPeak[i] = true
-            var j = i
-            while j > 0 && i - j < minimumGap {
-                if isPeak[j - 1] { isPeak[i] = false; break }
-                j -= 1
-            }
         }
 
         var peaks: [(index: Int, strength: Float)] = []
         for i in 0..<frameCount where isPeak[i] {
-            if i >= frameCount - 1 { continue }
-            let threshold = 0.0004 + (flux[max(0, i - 2)] + flux[min(frameCount - 1, i + 2)]) * 0.5
-            let strength = min(1.0, max(0.25, flux[i] / max(0.0008, threshold)))
+            let threshold = max(thresholds[i], 0.0008)
+            let strength = min(1.0, max(0.25, flux[i] / threshold))
             peaks.append((i, strength))
         }
 
-        // Keep the performance readable: no more than about 2.4 strikes a second.
-        if peaks.count > 8 {
-            let maxEvents = max(8, Int(Double(samples.count) / analysisRate * 2.45))
-            if peaks.count > maxEvents {
-                let strongest = peaks.sorted { $0.strength > $1.strength }.prefix(maxEvents)
-                let keep = Set(strongest.map { $0.index })
-                peaks = peaks.filter { keep.contains($0.index) }
-            }
-            var filtered: [(index: Int, strength: Float)] = []
-            let spacing = max(1, Int(0.13 * analysisRate / Double(hop)))
-            for peak in peaks.sorted(by: { $0.index < $1.index }) {
-                if let last = filtered.last, peak.index - last.index < spacing {
-                    if peak.strength > last.strength {
-                        filtered[filtered.count - 1] = peak
-                    }
-                } else {
-                    filtered.append(peak)
+        // Readability limits: minimum spacing, a local burst cap, and a global
+        // average. The machine should follow the music, not machine-gun it.
+        let minimumGap = max(1, Int(0.15 * analysisRate / Double(hop)))
+        let windowFrames = max(1, Int(1.8 * analysisRate / Double(hop)))
+        var filtered: [(index: Int, strength: Float)] = []
+        for peak in peaks.sorted(by: { $0.index < $1.index }) {
+            if let last = filtered.last, peak.index - last.index < minimumGap {
+                if peak.strength > last.strength {
+                    filtered[filtered.count - 1] = peak
                 }
+                continue
             }
-            peaks = filtered
+            let recent = filtered.suffix(3).filter { peak.index - $0.index < windowFrames }
+            if recent.count >= 3 { continue }
+            filtered.append(peak)
         }
+
+        let duration = Double(samples.count) / analysisRate
+        let maxEvents = max(8, Int(duration * 1.15))
+        if filtered.count > maxEvents {
+            let keep = Set(
+                filtered.sorted { $0.strength > $1.strength }
+                    .prefix(maxEvents)
+                    .map { $0.index }
+            )
+            filtered = filtered.filter { keep.contains($0.index) }.sorted { $0.index < $1.index }
+        }
+        peaks = filtered
 
         var events: [HitEvent] = []
         events.reserveCapacity(peaks.count)

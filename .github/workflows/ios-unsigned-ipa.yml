@@ -83,3 +83,65 @@ jobs:
             echo "The IPA is intentionally unsigned. Install it with a signing tool such as"
             echo "Sideloadly, AltStore or Xcode after re-signing it with your own certificate."
           } >> "$GITHUB_STEP_SUMMARY"
+
+  smoke:
+    name: Simulator screenshot
+    runs-on: macos-15-intel
+    timeout-minutes: 30
+
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v5
+
+      - name: Build for simulator
+        run: |
+          set -o pipefail
+          xcodebuild \
+            -project MidnightMarble.xcodeproj \
+            -scheme MidnightMarble \
+            -configuration Debug \
+            -sdk iphonesimulator \
+            -destination 'generic/platform=iOS Simulator' \
+            -derivedDataPath build-sim \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            build | tee build-sim.log
+
+      - name: Launch in simulator and capture a frame
+        run: |
+          set -euo pipefail
+          UDID=$(xcrun simctl list devices available | grep -E 'iPhone 1[5-9]' | head -1 | sed -E 's/.*\(([0-9A-Fa-f-]{36})\).*/\1/')
+          if [ -z "$UDID" ]; then
+            echo "No iPhone simulator runtime found" >&2
+            xcrun simctl list devices available >&2
+            exit 1
+          fi
+          echo "Using simulator $UDID"
+          xcrun simctl boot "$UDID" || true
+          xcrun simctl bootstatus "$UDID" -b
+          xcrun simctl status_bar "$UDID" override \
+            --time "9:41" --batteryState charged --batteryLevel 100 || true
+          APP=build-sim/Build/Products/Debug-iphonesimulator/MidnightMarble.app
+          xcrun simctl install "$UDID" "$APP"
+          xcrun simctl launch "$UDID" com.midnightmarble.app --seek 12
+          sleep 12
+          xcrun simctl io "$UDID" screenshot simulator.png
+          ls -lh simulator.png
+
+      - name: Upload simulator screenshot
+        if: always()
+        uses: actions/upload-artifact@v6
+        with:
+          name: MidnightMarble-simulator
+          path: simulator.png
+          if-no-files-found: warn
+          retention-days: 14
+
+      - name: Upload simulator build log on failure
+        if: failure()
+        uses: actions/upload-artifact@v6
+        with:
+          name: MidnightMarble-simulator-log
+          path: build-sim.log
+          if-no-files-found: ignore
+          retention-days: 7
