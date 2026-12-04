@@ -260,10 +260,24 @@ enum CourseBuilder {
 
             let atRowEnd = (direction > 0 && x + step > rowHalfWidth) ||
                 (direction < 0 && x - step < -rowHalfWidth)
+            // A drop needs airtime. In fast passages the marble takes a banked
+            // rail turn instead, so it is guided through the corner rather than
+            // snapped down in a fraction of a beat.
+            let canDrop = gap >= 0.52
             // A regular shelf break keeps drops coming even in dense passages.
-            let atShelfBreak = !atRowEnd && stationsSinceDrop >= shelfLength
+            let atShelfBreak = !atRowEnd && canDrop && stationsSinceDrop >= shelfLength
 
-            if atRowEnd || atShelfBreak {
+            if atRowEnd && !canDrop {
+                // Tight U-turn on the rail: reverse and step back from the edge.
+                direction *= -1
+                x += direction * step
+                z = railZ + sin(Float(index) * 0.63) * 0.045
+                path.append(PathPoint(
+                    time: t,
+                    position: SIMD3(x, y, z),
+                    kind: .rail
+                ))
+            } else if atRowEnd || atShelfBreak {
                 let dropHeight = atRowEnd ? rowHeight : stepDropHeight
                 // Spend most of the note gap in the air. The short lip and
                 // landing are the only rail pieces around a drop, so the fall

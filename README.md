@@ -71,12 +71,15 @@ function of `visualTime`, not of `SCNAction`. That makes pause, scrub, restart, 
 deterministic. The audio output latency is subtracted so the picture lands with the sound
 rather than slightly ahead of it.
 
-The bundled demo has a hand-curated score (`demo_score.json`) with 137 events. Imported
-tracks are analysed offline with Accelerate:
+The bundled demo has a curated score (`demo_score.json`) with 51 events — about one hit a
+second, so the marble gets real airtime between shelves. Imported tracks are analysed
+offline with Accelerate:
 
 1. Decode to 11.025 kHz mono float samples with `AVAudioConverter`.
 2. STFT with a 1024-point Hann window and 256-sample hop.
-3. Spectral-flux onset detection with an adaptive local threshold and a minimum spacing.
+3. Spectral-flux onset detection with a median adaptive threshold, a minimum spacing, a
+   ~1 hit/second readability cap, and a fixed FFT-window timing compensation so hits land
+   on the beat instead of slightly ahead of it.
 4. Peak strength, spectral centroid, low/high band ratio, and strongest frequency are used
    to classify each hit into one of eight instrument families and to estimate pitch.
 5. Events are quantised to a consonant seven-note scale and laid out on the course.
