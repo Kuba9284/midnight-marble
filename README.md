@@ -1,5 +1,7 @@
 # Midnight Marble
 
+[![Build unsigned IPA](https://github.com/Kuba9284/midnight-marble/actions/workflows/ios-unsigned-ipa.yml/badge.svg)](https://github.com/Kuba9284/midnight-marble/actions/workflows/ios-unsigned-ipa.yml)
+
 A native iOS kinetic sculpture: a chrome marble rolls down a winding rail through a dark,
 pastel-lit studio, striking glossy black instruments exactly on the beat of the music.
 It is a SwiftUI + SceneKit app rendered with Metal, tuned for iPhone.
@@ -143,8 +145,13 @@ MidnightMarble/
 
 ## Build status
 
-This project was assembled without access to Xcode or an iOS SDK. Every Swift file parses
-with Swift 6.0.3, and the model, audio, and scene code type-check on Linux against small
-API shims, but the app has not been compiled, linked, or run on a device or Simulator.
-Expect to set a development team in Xcode before the first device build; if the compiler
-flags a minor API mismatch, it will be in the SwiftUI/SceneKit view layer.
+The Xcode project now builds successfully on GitHub Actions: Xcode 16.4 against the
+iOS 18.5 SDK, arm64 device configuration, with code signing disabled. The workflow
+packages the result as an unsigned IPA, and the `MidnightMarble` target links with no
+compiler errors.
+
+What has **not** happened yet is a runtime pass: the app has not been launched on a
+physical iPhone or in a Simulator. Camera framing, material balance, performance on
+A15, and the feel of the beat sync still need real-device tuning. To run on hardware,
+set your development team under **Signing & Capabilities**; the bundle identifier is
+`com.midnightmarble.app` and can be changed.
