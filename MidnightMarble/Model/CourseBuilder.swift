@@ -84,7 +84,7 @@ struct MachineCourse {
         let u = min(max((t - p0.time) / dt, 0), 1)
 
         if p1.kind == .drop {
-            return dropSample(from: p0.position, to: p1.position, u: u, dt: dt)
+            return dropSample(from: p0.position, to: p1.position, u: Float(u), dt: dt)
         }
 
         let u2 = u * u
