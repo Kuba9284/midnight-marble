@@ -968,13 +968,12 @@ final class MarbleEngine: NSObject, ObservableObject, AVAudioPlayerDelegate {
         let neon = materials.makeNeon(currentPalette.accentB, intensity: 3.2)
         text.firstMaterial = neon
         let textNode = SCNNode(geometry: text)
-        if let box = textNode.boundingBox {
-            textNode.pivot = SCNMatrix4MakeTranslation(
-                (box.min.x + box.max.x) * 0.5,
-                (box.min.y + box.max.y) * 0.5,
-                0
-            )
-        }
+        let textBox = textNode.boundingBox
+        textNode.pivot = SCNMatrix4MakeTranslation(
+            (textBox.min.x + textBox.max.x) * 0.5,
+            (textBox.min.y + textBox.max.y) * 0.5,
+            0
+        )
         textNode.scale = SCNVector3(0.82, 0.82, 0.82)
         textNode.castsShadow = false
         logoRoot.addChildNode(textNode)
@@ -995,13 +994,12 @@ final class MarbleEngine: NSObject, ObservableObject, AVAudioPlayerDelegate {
         sub.flatness = 0.2
         sub.firstMaterial = materials.makeGlow(currentPalette.key, intensity: 1.2)
         let subNode = SCNNode(geometry: sub)
-        if let box = subNode.boundingBox {
-            subNode.pivot = SCNMatrix4MakeTranslation(
-                (box.min.x + box.max.x) * 0.5,
-                (box.min.y + box.max.y) * 0.5,
-                0
-            )
-        }
+        let subBox = subNode.boundingBox
+        subNode.pivot = SCNMatrix4MakeTranslation(
+            (subBox.min.x + subBox.max.x) * 0.5,
+            (subBox.min.y + subBox.max.y) * 0.5,
+            0
+        )
         subNode.simdPosition = SIMD3(0, -0.95, 0.04)
         subNode.castsShadow = false
         logoRoot.addChildNode(subNode)
