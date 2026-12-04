@@ -723,7 +723,14 @@ final class StationRig {
 
     private func updateSpawn(now: Double) {
         guard spawnTime > -999 else { return }
-        let p = max(0, min(1, (now - spawnTime) / 0.55))
+        let raw = (now - spawnTime) / 0.55
+        if raw <= 0 {
+            inner.scale = SCNVector3(0.001, 0.001, 0.001)
+            inner.simdPosition = SIMD3(0, 0, -0.40)
+            inner.opacity = 0
+            return
+        }
+        let p = min(1, raw)
         if p >= 1 {
             inner.scale = SCNVector3(baseScale, baseScale, baseScale)
             inner.simdPosition = .zero

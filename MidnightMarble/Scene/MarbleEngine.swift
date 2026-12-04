@@ -919,9 +919,10 @@ final class MarbleEngine: NSObject, ObservableObject, AVAudioPlayerDelegate {
         guard activeRigs[station.index] == nil else { return }
         let palette = MoodPalette.all[((station.mood % MoodPalette.all.count) + MoodPalette.all.count) % MoodPalette.all.count]
         let rig = StationRig(station: station, palette: palette, library: materials)
-        if timeline < station.time - 0.65 {
-            rig.beginSpawn(at: timeline)
-        }
+        // Streamed stations can be built seconds ahead of their note. Anchor the
+        // pop to the moment just before the hit so every instrument snaps into
+        // place on the beat, not when the chunk happened to load.
+        rig.beginSpawn(at: station.time - 0.65)
         machineRoot.addChildNode(rig.node)
         activeRigs[station.index] = rig
 
