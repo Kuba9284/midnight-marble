@@ -160,15 +160,15 @@ final class MarbleEngine: NSObject, ObservableObject, AVAudioPlayerDelegate {
         camera.bloomIntensity = 0.72
         camera.bloomThreshold = 0.78
         camera.bloomBlurRadius = 13
-        camera.vignettingIntensity = 0.26
-        camera.vignettingPower = 3.6
-        camera.motionBlurIntensity = 0.08
+        camera.vignettingIntensity = 0.16
+        camera.vignettingPower = 4.2
+        camera.motionBlurIntensity = 0.06
         camera.saturation = 1.05
         camera.contrast = 0.03
         camera.wantsDepthOfField = true
-        camera.fStop = 2.8
+        camera.fStop = 3.2
         camera.apertureBladeCount = 7
-        camera.focusDistance = 11.0
+        camera.focusDistance = 9.5
         camera.screenSpaceAmbientOcclusionIntensity = 0.85
         camera.screenSpaceAmbientOcclusionRadius = 0.55
         cameraNode.camera = camera
@@ -659,20 +659,24 @@ final class MarbleEngine: NSObject, ObservableObject, AVAudioPlayerDelegate {
         guard let course else { return }
         let sample = course.sample(at: time)
         let intro = !hasBegun && showIntro
+        let shelfY = course.shelfY(at: time)
         let drift = intro ? idleClock * 0.055 : time * 0.045
-        let orbitX = sin(Float(drift) * 1.7) * 0.55
-        let orbitY = cos(Float(drift) * 1.13) * 0.22
-        let dolly = sin(Float(drift) * 0.73) * 0.45
+        let orbitX = sin(Float(drift) * 1.7) * 0.42
+        let orbitY = cos(Float(drift) * 1.13) * 0.18
+        let dolly = sin(Float(drift) * 0.73) * 0.38
 
+        // Follow the shelf level, not the ball's exact height. During a drop the
+        // ball falls through the frame while the camera holds, then eases down
+        // to the new shelf — a drop you can actually see.
         let target = SIMD3<Float>(
-            sample.position.x * 0.68 + 0.10,
-            sample.position.y + (intro ? 0.65 : 0.25),
+            sample.position.x * 0.58 + 0.08,
+            shelfY + (intro ? 0.55 : 0.30),
             0.85
         )
         let desiredPosition = SIMD3<Float>(
-            sample.position.x * 0.62 + orbitX,
-            sample.position.y + (intro ? 2.25 : 2.05) + orbitY,
-            11.15 + dolly + (intro ? 0.75 : 0)
+            sample.position.x * 0.52 + orbitX,
+            shelfY + (intro ? 2.05 : 1.85) + orbitY,
+            9.4 + dolly + (intro ? 0.7 : 0)
         )
 
         if !cameraInitialised {
@@ -704,12 +708,13 @@ final class MarbleEngine: NSObject, ObservableObject, AVAudioPlayerDelegate {
     private func snapCamera(at time: Double) {
         guard let course else { return }
         let sample = course.sample(at: time)
+        let shelfY = course.shelfY(at: time)
         let target = SIMD3<Float>(
-            sample.position.x * 0.68 + 0.10,
-            sample.position.y + 0.35,
+            sample.position.x * 0.58 + 0.08,
+            shelfY + 0.30,
             0.85
         )
-        cameraPosition = SIMD3<Float>(sample.position.x * 0.62, sample.position.y + 2.15, 12.0)
+        cameraPosition = SIMD3<Float>(sample.position.x * 0.52, shelfY + 1.95, 9.8)
         cameraTarget = target
         cameraInitialised = true
         cameraRig.simdPosition = cameraPosition

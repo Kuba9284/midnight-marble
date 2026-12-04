@@ -252,7 +252,9 @@ final class AudioAnalyzer {
 
         // Readability limits: minimum spacing, a local burst cap, and a global
         // average. The machine should follow the music, not machine-gun it.
-        let minimumGap = max(1, Int(0.15 * analysisRate / Double(hop)))
+        // A hit roughly every second leaves enough airtime for the marble to
+        // visibly fall between shelves, which is the whole point of the run.
+        let minimumGap = max(1, Int(0.24 * analysisRate / Double(hop)))
         let windowFrames = max(1, Int(1.8 * analysisRate / Double(hop)))
         var filtered: [(index: Int, strength: Float)] = []
         for peak in peaks.sorted(by: { $0.index < $1.index }) {
@@ -268,7 +270,7 @@ final class AudioAnalyzer {
         }
 
         let duration = Double(samples.count) / analysisRate
-        let maxEvents = max(8, Int(duration * 1.15))
+        let maxEvents = max(8, Int(duration * 1.0))
         if filtered.count > maxEvents {
             let keep = Set(
                 filtered.sorted { $0.strength > $1.strength }
@@ -277,13 +279,31 @@ final class AudioAnalyzer {
             )
             filtered = filtered.filter { keep.contains($0.index) }.sorted { $0.index < $1.index }
         }
-        peaks = filtered
+
+        // Keeping only the strongest peaks can leave little clusters. A final
+        // pass spaces the surviving hits so the marble always gets travel time.
+        let readableGap = max(1, Int(0.34 * analysisRate / Double(hop)))
+        var spaced: [(index: Int, strength: Float)] = []
+        for peak in filtered {
+            if let last = spaced.last, peak.index - last.index < readableGap {
+                if peak.strength > last.strength {
+                    spaced[spaced.count - 1] = peak
+                }
+                continue
+            }
+            spaced.append(peak)
+        }
+        peaks = spaced
 
         var events: [HitEvent] = []
         events.reserveCapacity(peaks.count)
+        // A spectral-flux peak fires as soon as a transient enters the FFT
+        // window, roughly 0.63 of a window before the true onset. Compensate so
+        // the marble lands on the beat instead of just ahead of it.
+        let onsetCompensation = Double(fftSize) / analysisRate * 0.63
         for (n, peak) in peaks.enumerated() {
             let i = peak.index
-            let time = Double(i * hop) / analysisRate + 0.008
+            let time = Double(i * hop) / analysisRate + onsetCompensation
             let frequency = peakFrequency[i]
             var midi = 60
             if frequency > 40 {

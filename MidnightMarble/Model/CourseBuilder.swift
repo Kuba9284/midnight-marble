@@ -149,6 +149,30 @@ struct MachineCourse {
         return min(low, max(0, stations.count - 1))
     }
 
+    /// Index of the most recent station at or before `time`.
+    func stationIndex(atOrBefore time: Double) -> Int {
+        guard !stations.isEmpty else { return 0 }
+        var low = 0
+        var high = stations.count
+        while low < high {
+            let mid = (low + high) / 2
+            if stations[mid].time <= time {
+                low = mid + 1
+            } else {
+                high = mid
+            }
+        }
+        return max(0, min(stations.count - 1, low - 1))
+    }
+
+    /// Vertical level of the shelf the marble is currently riding. The camera
+    /// follows this instead of the ball's exact height, so a free-fall drop is
+    /// visible on screen rather than being cancelled out by camera motion.
+    func shelfY(at time: Double) -> Float {
+        guard !stations.isEmpty else { return 0 }
+        return stations[stationIndex(atOrBefore: time)].position.y
+    }
+
     /// Index of the segment whose end time matches a station (or comes close).
     func segmentIndex(endingAt time: Double) -> Int? {
         guard !segments.isEmpty else { return nil }
@@ -190,9 +214,10 @@ enum CourseBuilder {
         }
 
         let sectionLength = MoodDirector.sectionLength
-        let rowHalfWidth: Float = 3.35
-        let rowHeight: Float = 1.58
-        let stepDropHeight: Float = 0.92
+        let rowHalfWidth: Float = 3.15
+        let rowHeight: Float = 2.15
+        let stepDropHeight: Float = 1.15
+        let shelfLength = 4
         let railZ: Float = 0.79
 
         var path: [PathPoint] = []
@@ -231,23 +256,26 @@ enum CourseBuilder {
             let t = max(note.t, previousTime + 0.055)
             let gap = max(0.001, t - previousTime)
             let dt = max(0.10, gap)
-            let step = min(1.30, max(0.60, Float(dt) * 2.6))
+            let step = min(1.15, max(0.55, Float(dt) * 2.2))
 
             let atRowEnd = (direction > 0 && x + step > rowHalfWidth) ||
                 (direction < 0 && x - step < -rowHalfWidth)
             // A regular shelf break keeps drops coming even in dense passages.
-            let atShelfBreak = !atRowEnd && stationsSinceDrop >= 6
+            let atShelfBreak = !atRowEnd && stationsSinceDrop >= shelfLength
 
             if atRowEnd || atShelfBreak {
                 let dropHeight = atRowEnd ? rowHeight : stepDropHeight
-                let lipTime = previousTime + max(0.004, gap * 0.14)
-                let landTime = min(t - 0.002, previousTime + gap * 0.82)
+                // Spend most of the note gap in the air. The short lip and
+                // landing are the only rail pieces around a drop, so the fall
+                // reads as a real gap instead of a continuous track.
+                let lipTime = previousTime + max(0.006, gap * 0.12)
+                let landTime = min(t - 0.004, previousTime + gap * 0.90)
 
-                let lipX = x + direction * 0.32
-                let lipY = y - 0.10
-                let landX = lipX + direction * 0.09
+                let lipX = x + direction * 0.30
+                let lipY = y - 0.06
+                let landX = lipX + direction * 0.06
                 let nextY = y - dropHeight
-                let landY = nextY + 0.09
+                let landY = nextY + 0.05
 
                 if landTime > lipTime + 0.003 {
                     path.append(PathPoint(
@@ -267,10 +295,10 @@ enum CourseBuilder {
                 if atRowEnd {
                     row += 1
                     direction *= -1
-                    x = landX + direction * 0.30
+                    x = landX + direction * 0.26
                     z = railZ + sin(Float(row) * 0.9) * 0.045
                 } else {
-                    x = landX + direction * 0.30
+                    x = landX + direction * 0.26
                     z = railZ + sin(Float(index) * 0.63) * 0.045
                 }
 
@@ -281,7 +309,6 @@ enum CourseBuilder {
                 ))
             } else {
                 x += direction * step
-                y -= 0.045
                 z = railZ + sin(Float(index) * 0.63) * 0.045
                 path.append(PathPoint(
                     time: t,

@@ -357,7 +357,7 @@ enum RailFactory {
         var tieDistance: Float = 0
         for i in 1..<centers.count {
             tieDistance += simd_length(centers[i] - centers[i - 1])
-            if tieDistance > 0.42 {
+            if tieDistance > 0.62 {
                 tieDistance = 0
                 let mid = (railA[i] + railB[i]) * 0.5
                 chrome.addBox(
@@ -376,7 +376,7 @@ enum RailFactory {
             if i > 0 {
                 supportDistance += simd_length(centers[i] - centers[i - 1])
             }
-            if supportDistance > 1.05 || i == centers.count - 1 {
+            if supportDistance > 1.45 || i == centers.count - 1 {
                 supportDistance = 0
                 let p = centers[i]
                 let wallPoint = SIMD3<Float>(p.x, p.y, 0.015)
@@ -398,11 +398,11 @@ enum RailFactory {
             if i > 0 {
                 studDistance += simd_length(centers[i] - centers[i - 1])
             }
-            if studDistance > 0.78 {
+            if studDistance > 1.35 {
                 studDistance = 0
                 let side = laterals[i] * 0.335
                 let p = centers[i] - SIMD3<Float>(0, 0, railHeight + 0.10) + side
-                accents.addSphere(center: p, radius: 0.022, segments: 6, rings: 4)
+                accents.addSphere(center: p, radius: 0.018, segments: 6, rings: 4)
             }
         }
     }
