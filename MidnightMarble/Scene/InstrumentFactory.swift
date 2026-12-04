@@ -109,10 +109,11 @@ final class StationRig {
 
         // Black arm from the wall to the instrument. Stations on the near lane
         // sit further off the wall, so the arm grows to keep every piece
-        // physically hung from the surface.
-        let wallZ = -max(0.36, station.position.z - 0.02)
+        // physically hung from the surface. The rig is scaled, so convert the
+        // world-space wall distance into local units.
+        let localWallZ = -(max(0.36, station.position.z - 0.02)) / baseScale
         let arm = makeRod(
-            from: SIMD3(0.02, 0.52, wallZ),
+            from: SIMD3(0.02, 0.52, localWallZ),
             to: SIMD3(0.02, 0.38, -0.40),
             radius: 0.032,
             material: library.glossBlack
@@ -120,7 +121,7 @@ final class StationRig {
         inner.addChildNode(arm)
 
         let anchor = makeSphere(radius: 0.055, material: library.chrome, segments: 10)
-        anchor.simdPosition = SIMD3(0.02, 0.52, wallZ + 0.012)
+        anchor.simdPosition = SIMD3(0.02, 0.52, localWallZ + 0.012 / baseScale)
         inner.addChildNode(anchor)
 
         // Signature rod with chrome weights, echoing the reference sculpture.
@@ -730,7 +731,7 @@ final class StationRig {
             spawnTime = -1000
             return
         }
-        let eased = Float(1 - pow(Double(1 - p), 3))
+        let eased = Float(1 - pow(Double(1 - p), 3.0))
         let overshoot = 1 + 0.20 * sin(Float(p) * .pi * 2.4) * (1 - Float(p))
         let s = baseScale * eased * overshoot
         inner.scale = SCNVector3(s, s, s)
