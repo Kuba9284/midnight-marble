@@ -255,11 +255,11 @@ final class MaterialLibrary {
 
         glassShell = SCNMaterial()
         glassShell.lightingModel = .physicallyBased
-        glassShell.diffuse.contents = UIColor(white: 0.92, alpha: 1.0)
-        glassShell.roughness.contents = 0.02
+        glassShell.diffuse.contents = UIColor(red: 0.90, green: 0.95, blue: 1.0, alpha: 1.0)
+        glassShell.roughness.contents = 0.015
         glassShell.metalness.contents = 0.0
-        glassShell.transparency = 0.34
-        glassShell.fresnelExponent = 2.4
+        glassShell.transparency = 0.30
+        glassShell.fresnelExponent = 3.0
         glassShell.isDoubleSided = true
         glassShell.writesToDepthBuffer = false
         glassShell.readsFromDepthBuffer = true
@@ -267,11 +267,11 @@ final class MaterialLibrary {
 
         chromeCore = SCNMaterial()
         chromeCore.lightingModel = .physicallyBased
-        chromeCore.diffuse.contents = MMColor.hex(0xF2F0EA)
-        chromeCore.roughness.contents = 0.055
+        chromeCore.diffuse.contents = MMColor.hex(0xF4F2EC)
+        chromeCore.roughness.contents = 0.045
         chromeCore.metalness.contents = 1.0
-        chromeCore.emission.contents = UIColor(white: 0.20, alpha: 1.0)
-        chromeCore.emission.intensity = 0.25
+        chromeCore.emission.contents = UIColor(white: 0.18, alpha: 1.0)
+        chromeCore.emission.intensity = 0.22
     }
 
     func makeNeon(_ color: UIColor, intensity: CGFloat = 2.6) -> SCNMaterial {

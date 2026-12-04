@@ -39,6 +39,7 @@ final class MarbleEngine: NSObject, ObservableObject, AVAudioPlayerDelegate {
     private let washBNode = SCNNode()
     private let ambientNode = SCNNode()
     private let fillNode = SCNNode()
+    private let rimNode = SCNNode()
     private let wallNode = SCNNode()
     private let machineRoot = SCNNode()
     private let railRoot = SCNNode()
@@ -47,6 +48,7 @@ final class MarbleEngine: NSObject, ObservableObject, AVAudioPlayerDelegate {
     private let ballRoot = SCNNode()
     private let ballCore = SCNNode()
     private let ballShell = SCNNode()
+    private let ballShadow = SCNNode()
     private var flashPool: [FlashRig] = []
     private var cameraNodeReference: SCNCamera?
 
@@ -145,6 +147,7 @@ final class MarbleEngine: NSObject, ObservableObject, AVAudioPlayerDelegate {
         buildCamera()
         buildLights()
         buildBall()
+        buildAtmosphere()
         buildFlashPool()
     }
 
@@ -156,7 +159,7 @@ final class MarbleEngine: NSObject, ObservableObject, AVAudioPlayerDelegate {
         camera.zFar = 300
         camera.wantsHDR = true
         camera.wantsExposureAdaptation = false
-        camera.exposureOffset = 0
+        camera.exposureOffset = 0.12
         camera.bloomIntensity = 0.72
         camera.bloomThreshold = 0.78
         camera.bloomBlurRadius = 13
@@ -165,6 +168,12 @@ final class MarbleEngine: NSObject, ObservableObject, AVAudioPlayerDelegate {
         camera.motionBlurIntensity = 0.06
         camera.saturation = 1.05
         camera.contrast = 0.03
+        // A touch of lens character: fine grain and a hint of colour fringing.
+        camera.grainIntensity = 0.05
+        camera.grainIsColored = false
+        camera.grainScale = 1.4
+        camera.colorFringeIntensity = 0.26
+        camera.colorFringeStrength = 1.05
         camera.wantsDepthOfField = true
         camera.fStop = 3.2
         camera.apertureBladeCount = 7
@@ -236,6 +245,16 @@ final class MarbleEngine: NSObject, ObservableObject, AVAudioPlayerDelegate {
         washB.castsShadow = false
         washBNode.light = washB
         sceneRoot.addChildNode(washBNode)
+
+        // Cool rim light from behind the machine, so glossy black edges catch a
+        // thin highlight and separate from the pastel wall.
+        let rim = SCNLight()
+        rim.type = .directional
+        rim.color = UIColor(red: 0.74, green: 0.82, blue: 1.0, alpha: 1)
+        rim.intensity = 240
+        rim.castsShadow = false
+        rimNode.light = rim
+        sceneRoot.addChildNode(rimNode)
     }
 
     private func buildBall() {
@@ -268,7 +287,60 @@ final class MarbleEngine: NSObject, ObservableObject, AVAudioPlayerDelegate {
         beadNode.castsShadow = false
         ballRoot.addChildNode(beadNode)
 
+        // Soft contact shadow on the wall. It sits just in front of the wall and
+        // tracks the marble, growing softer and larger as the marble lifts away.
+        let shadowMaterial = SCNMaterial()
+        shadowMaterial.lightingModel = .constant
+        shadowMaterial.diffuse.contents = TextureFactory.radialGlow(
+            size: 128,
+            inner: UIColor(white: 0, alpha: 0.72),
+            outer: UIColor(white: 0, alpha: 0)
+        )
+        shadowMaterial.transparency = 1
+        shadowMaterial.blendMode = .alpha
+        shadowMaterial.writesToDepthBuffer = false
+        shadowMaterial.isDoubleSided = true
+        let shadowPlane = SCNPlane(width: 1.05, height: 1.05)
+        shadowPlane.firstMaterial = shadowMaterial
+        ballShadow.geometry = shadowPlane
+        ballShadow.simdPosition = SIMD3(0, 0, 0.02)
+        ballShadow.castsShadow = false
+        ballShadow.renderingOrder = 6
+        sceneRoot.addChildNode(ballShadow)
+
         sceneRoot.addChildNode(ballRoot)
+    }
+
+    /// A few slow dust motes in front of the lens. Barely visible on their own,
+    /// but they give the empty air depth and catch the bloom.
+    private func buildAtmosphere() {
+        let dust = SCNParticleSystem()
+        dust.particleImage = TextureFactory.radialGlow(
+            size: 32,
+            inner: UIColor(white: 1, alpha: 0.9),
+            outer: UIColor(white: 1, alpha: 0)
+        )
+        dust.birthRate = 7
+        dust.particleLifeSpan = 14
+        dust.particleLifeSpanVariation = 6
+        dust.particleSize = 0.028
+        dust.particleSizeVariation = 0.016
+        dust.particleColor = UIColor(white: 1, alpha: 0.24)
+        dust.particleColorVariation = SCNVector4(0, 0, 0, 0.12)
+        dust.particleVelocity = 0.03
+        dust.particleVelocityVariation = 0.025
+        dust.emitterShape = SCNBox(width: 10, height: 9, length: 5, chamferRadius: 0)
+        dust.birthLocation = .volume
+        dust.spreadingAngle = 180
+        dust.isAffectedByGravity = false
+        dust.blendMode = .alpha
+        dust.isLocal = false
+        dust.orientationMode = .billboardScreenAligned
+        let node = SCNNode()
+        node.name = "atmosphere"
+        node.simdPosition = SIMD3(0, 0, -1.5)
+        node.addParticleSystem(dust)
+        cameraRig.addChildNode(node)
     }
 
     private func buildFlashPool() {
@@ -653,6 +725,13 @@ final class MarbleEngine: NSObject, ObservableObject, AVAudioPlayerDelegate {
         previousBallPosition = position
         ballRoot.simdPosition = position
         ballRoot.simdOrientation = ballSpin
+
+        // Contact shadow: offset away from the key light and softened with height.
+        let lift = max(0, position.z)
+        let shadowScale = 0.9 + lift * 0.5
+        ballShadow.simdPosition = SIMD3(position.x - 0.24, position.y - 0.30, 0.02)
+        ballShadow.simdScale = SIMD3(shadowScale, shadowScale, 1)
+        ballShadow.geometry?.firstMaterial?.transparency = CGFloat(max(0.10, 0.60 - lift * 0.22))
     }
 
     private func updateCamera(at time: Double, dt: Double) {
@@ -695,7 +774,13 @@ final class MarbleEngine: NSObject, ObservableObject, AVAudioPlayerDelegate {
             Float(cos(shakePhase * 2.3)) * shakeScale,
             Float(sin(shakePhase * 0.9)) * shakeScale * 0.6
         )
-        cameraRig.simdPosition = cameraPosition + shakeOffset
+        // A very small handheld drift keeps the shot from feeling like a tripod.
+        let handheld = SIMD3<Float>(
+            Float(sin(idleClock * 5.3 + 0.7)) * 0.006,
+            Float(cos(idleClock * 4.1 + 2.1)) * 0.006,
+            0
+        )
+        cameraRig.simdPosition = cameraPosition + shakeOffset + handheld
         cameraRig.look(
             at: SCNVector3(cameraTarget.x, cameraTarget.y, cameraTarget.z),
             up: SCNVector3(0, 1, 0),
@@ -746,6 +831,13 @@ final class MarbleEngine: NSObject, ObservableObject, AVAudioPlayerDelegate {
         washBNode.simdPosition = focus + SIMD3(4.2, -2.2, 4.2)
         washBNode.look(
             at: SCNVector3(focus.x + 1.4, focus.y + 0.3, 0),
+            up: SCNVector3(0, 1, 0),
+            localFront: SCNVector3(0, 0, -1)
+        )
+
+        rimNode.simdPosition = focus + SIMD3(4.6, 6.2, -7.0)
+        rimNode.look(
+            at: SCNVector3(focus.x, focus.y, focus.z),
             up: SCNVector3(0, 1, 0),
             localFront: SCNVector3(0, 0, -1)
         )
